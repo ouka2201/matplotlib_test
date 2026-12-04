@@ -68,9 +68,12 @@ def _column(table, name):
 
 
 def _quality_columns(settings):
-    return tuple(dict.fromkeys(
-        name.upper() for name in (*QUALITY_COLUMNS, *settings.get("quality_columns", []))
-    ))
+    return tuple(
+        dict.fromkeys(
+            name.upper()
+            for name in (*QUALITY_COLUMNS, *settings.get("quality_columns", []))
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -227,8 +230,7 @@ def init_sqlite_tables(engine, settings):
                 name,
                 typ,
                 primary_key=name == point,
-                nullable=name
-                not in (point, "CREATED_BY", "CREATED_AT"),
+                nullable=name not in (point, "CREATED_BY", "CREATED_AT"),
             )
             for name, typ in names.items()
         ],
@@ -339,7 +341,9 @@ def make_daily_rows(point, serial, start, end, options, settings):
     """
     unit = settings.get("value_unit", "kWh")
     if unit != "kWh":
-        raise ValueError("現行レポートSQLの入力単位に合わせ、value_unitはkWhを指定してください")
+        raise ValueError(
+            "現行レポートSQLの入力単位に合わせ、value_unitはkWhを指定してください"
+        )
     dates = pd.date_range(start, end, freq="D", inclusive="left")
     hours = np.arange(48) / 2
     rng = np.random.default_rng(options.seed + serial)
@@ -395,11 +399,17 @@ def seed_database(settings, options):
             "seed_defaultsはimport_management・customer・contract・dailyの辞書で指定してください"
         )
     if settings.get("value_unit", "kWh") != "kWh":
-        raise ValueError("現行レポートSQLの入力単位に合わせ、value_unitはkWhを指定してください")
+        raise ValueError(
+            "現行レポートSQLの入力単位に合わせ、value_unitはkWhを指定してください"
+        )
     # 現行の対象登録SQLはこの文字列との一致で加入フラグを判定する。
-    record_types = settings.get("seed_record_type_ids", {
-        "joined": JOINED_RECORD_TYPE, "not_joined": "未加入",
-    })
+    record_types = settings.get(
+        "seed_record_type_ids",
+        {
+            "joined": JOINED_RECORD_TYPE,
+            "not_joined": "未加入",
+        },
+    )
     if options.syousapo == "alternate":
         required_types = ("joined", "not_joined")
     elif options.syousapo == "joined":
@@ -423,9 +433,12 @@ def seed_database(settings, options):
     if (
         "joined" in required_types and record_types["joined"] != JOINED_RECORD_TYPE
     ) or (
-        "not_joined" in required_types and record_types["not_joined"] == JOINED_RECORD_TYPE
+        "not_joined" in required_types
+        and record_types["not_joined"] == JOINED_RECORD_TYPE
     ):
-        raise ValueError("seed_record_type_idsが現行SQLの省エネサポートサービス加入判定と一致しません")
+        raise ValueError(
+            "seed_record_type_idsが現行SQLの省エネサポートサービス加入判定と一致しません"
+        )
     import_name = settings.get(
         "import_management_table", TABLE_NAMES["import_management"]
     )
@@ -438,7 +451,9 @@ def seed_database(settings, options):
         )
     url = settings.get("url") or os.getenv(settings.get("url_env", "DATABASE_URL"))
     if not url:
-        raise ValueError("DB接続先がありません。設定JSONのurlまたはurl_envを指定してください")
+        raise ValueError(
+            "DB接続先がありません。設定JSONのurlまたはurl_envを指定してください"
+        )
     engine = create_engine(url)
     try:
         if options.init_sqlite:
@@ -515,11 +530,15 @@ def seed_database(settings, options):
                             ]
                         )
                         .limit(1)
-                    ).mappings().first()
+                    )
+                    .mappings()
+                    .first()
                 )
                 if existing_row is not None:
                     if options.on_existing == "error":
-                        prior_inserts = 0 if options.dry_run else result["tables"][kind]["inserted"]
+                        prior_inserts = (
+                            0 if options.dry_run else result["tables"][kind]["inserted"]
+                        )
                         raise ValueError(
                             f"{table.name}に既存キーがあります: {key_values}\n"
                             f"INSERT前のSELECT結果: {dict(existing_row)}\n"
@@ -562,7 +581,9 @@ def seed_database(settings, options):
                     c.name.upper() == "CMN_POWERCONTRACT__C"
                     for c in tables["customer"].c
                 ):
-                    customer_core["CMN_PowerContract__c"] = str(int(options.contract_kw))
+                    customer_core["CMN_PowerContract__c"] = str(
+                        int(options.contract_kw)
+                    )
                 customer_core.update(filters)
                 insert_one("customer", customer_core, {customer_point: point})
                 insert_one(
@@ -631,7 +652,9 @@ def main(argv=None):
     parser.add_argument(
         "--db-config", type=Path, required=True, help="DB設定JSONのパス"
     )
-    parser.add_argument("--report-month", required=True, help="対象の最終月（YYYY-MMまたはYYYYMM）")
+    parser.add_argument(
+        "--report-month", required=True, help="対象の最終月（YYYY-MMまたはYYYYMM）"
+    )
     parser.add_argument("--count", type=int, default=10, help="登録する供給地点数")
     period = parser.add_mutually_exclusive_group()
     period.add_argument(

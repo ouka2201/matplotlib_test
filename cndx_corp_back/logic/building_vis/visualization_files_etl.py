@@ -216,6 +216,9 @@ class InputFileParser:
                 request_dict=self.request_dict,
                 energy_dict=energy_dict,
             )
+        
+        # エネルギ使用量が未入力の対象を除外して集計する
+        self.energy_df = self.energy_df.dropna(subset=['energy_quantity'])
 
         file_upload = FileTransferComponent()
 
@@ -1682,7 +1685,7 @@ class InputFileParser:
         # 昼夜補正処理を実行
         # ============================================
         cur_sheet_df = (
-            cur_sheet_df.groupby(key_cols, group_keys=False)
+            cur_sheet_df.groupby(key_cols, group_keys=False, dropna=False)
             .apply(complement_day_to_night)
             .reset_index(drop=True)
         )

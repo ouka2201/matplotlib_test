@@ -39,6 +39,8 @@ TABLE_NAMES = {
 HISTORY = "ABCDEFGH"
 RANGE_CASES = {22: "A", 24: "B", 26: "C", 28: "D", 30: "E", 32: "F", 33: "G", 35: "H"}
 MISSING_CASES = {23: "A", 25: "B", 27: "C", 29: "D", 31: "E", 34: "G", 36: "H"}
+
+
 def load_catalog():
     return json.loads(CATALOG.read_text(encoding="utf-8"))
 
@@ -250,17 +252,19 @@ def build_plan(
                 10,
                 26,
                 0,
-                (30, 20, 10)[i]
-                if number == 5
-                else (20, 10, 30)[i]
-                if number == 6
-                else 30,
+                (
+                    (30, 20, 10)[i]
+                    if number == 5
+                    else (20, 10, 30)[i] if number == 6 else 30
+                ),
             )
     elif 8 <= number <= 11:
         main["INSERT_DATETIME"] = datetime.fromisoformat(
             "2026-10-26T" + ("00:58:59", "00:59:00", "00:59:59", "01:00:00")[number - 8]
         )
-        notes.append("登録締切はバッチ実行年月日（--batch-date、省略時は当日）の01:00:00より前。")
+        notes.append(
+            "登録締切はバッチ実行年月日（--batch-date、省略時は当日）の01:00:00より前。"
+        )
     elif number in (12, 42):
         staff(2)
         if number == 42:
@@ -367,9 +371,9 @@ def build_plan(
         "batch_date": batch_date.isoformat(),
         "clock_date": BASE_DATE.isoformat(),
         "identifiers": {**corporations, **ids},
-        "handover_kind": "bulk"
-        if handover_type == HANDOVER_TYPE_BULK
-        else "individual",
+        "handover_kind": (
+            "bulk" if handover_type == HANDOVER_TYPE_BULK else "individual"
+        ),
         "batch_command": command,
         "batch_environment": {"TZ": "Asia/Tokyo", "BATCH_NAME": "BLMMGMGHANDOVER"},
         "execution_scope": "batch",
@@ -662,9 +666,7 @@ def main(argv=None):
             label = (
                 "削除完了"
                 if args.cleanup
-                else "初期化・再投入完了"
-                if args.reset
-                else "投入完了"
+                else "初期化・再投入完了" if args.reset else "投入完了"
             )
             print(label + ": " + json.dumps(counts, ensure_ascii=False))
     except (ValueError, TypeError, OSError) as exc:

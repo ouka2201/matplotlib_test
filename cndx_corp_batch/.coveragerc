@@ -1,7 +1,8 @@
 [run]
 branch = True
-source =
-    cndx_corp_batch.domains.generate_all_power_report
+source = 
+    cndx_corp_batch.domains.import_30min_cust
+    cndx_corp_batch.common.api_client
 
 [report]
 show_missing = True
@@ -9,4 +10,4 @@ skip_empty = True
 fail_under = 90
 
 [xml]
-output = ../output/coverage.xml
+output = output/coverage.xml

@@ -6,7 +6,7 @@ from datetime import date
 from psycopg2 import DatabaseError
 from sqlalchemy import text
 
-from cndx_corp_batch.common.constants import CreatedStatus
+from cndx_corp_batch.common.constants import ZipCreateStatus
 from cndx_corp_batch.common.db import get_session
 from cndx_corp_batch.common.query import load_sql_file
 from cndx_corp_batch.common.time import get_current_time
@@ -45,9 +45,7 @@ class CreateZipFileService:
             )
             self.create_zip_files(zip_files_info)
             # 担当者別電力見える化レポート管理情報TBLにINSERT、電力見える化レポートを削除
-            self.insert_user_power_report_and_delete_report(
-                zip_files_info, target_year_month
-            )
+            self.sync_tbl_and_delete_report(zip_files_info, target_year_month)
 
             self.logger.info(f"{sales_user_name} 処理完了")
         return
@@ -213,7 +211,7 @@ class CreateZipFileService:
                 raise FileNotFoundError
         return
 
-    def insert_user_power_report_and_delete_report(
+    def sync_tbl_and_delete_report(
         self,
         zip_files_info: list,
         target_year_month: str,
@@ -229,64 +227,162 @@ class CreateZipFileService:
         processed_zips = set()
         processed_files = []
         for zip_file_item in zip_files_info:
-            zip_name = zip_file_item["zip_name"]
-            zip_path = zip_file_item["zip_path"]
-            # zip化済フラグをTrueにする
+            self.process_zip_file_item(
+                zip_file_item,
+                target_year_month,
+                current_time,
+                processed_zips,
+                processed_files,
+            )
+
+        self.logger.info("TBL情報INSERT、レポート削除完了")
+        return
+
+    def process_zip_file_item(
+        self,
+        zip_file_item: dict,
+        target_year_month: str,
+        current_time,
+        processed_zips: set,
+        processed_files: list,
+    ):
+        """ZIP化ファイルアイテムを処理
+        Args:
+            zip_file_item (dict): ZIP化ファイル情報
+            target_year_month (str): 対象年月
+            current_time: 現在時刻
+            processed_zips (set): 処理済みZIPファイル
+            processed_files (list): 処理済みファイル
+        """
+        zip_name = zip_file_item["zip_name"]
+        zip_path = zip_file_item["zip_path"]
+
+        with get_session() as session:
+            try:
+                # ZIP化済フラグを更新
+                self.update_zip_flag(
+                    session, zip_file_item, target_year_month, current_time
+                )
+
+                # ZIP情報をDBに挿入（重複チェック）
+                self.insert_zip_info(
+                    session,
+                    zip_file_item,
+                    target_year_month,
+                    current_time,
+                    processed_zips,
+                    zip_name,
+                    zip_path,
+                )
+
+                # 元ファイルを削除（重複チェック）
+                self.delete_original_file(zip_file_item, processed_files)
+
+                # コミット
+                session.commit()
+            except Exception as e:
+                session.rollback()
+                self.logger.error(f"commit error:{e}")
+                raise DatabaseError
+
+    def update_zip_flag(
+        self,
+        session,
+        zip_file_item: dict,
+        target_year_month: str,
+        current_time,
+    ):
+        """ZIP化済フラグを更新
+        Args:
+            session: DBセッション
+            zip_file_item (dict): ZIP化ファイル情報
+            target_year_month (str): 対象年月
+            current_time: 現在時刻
+        Raise:
+            DatabaseError
+        """
+        try:
             update_params = {
                 "target_year_month": target_year_month,
                 "supply_point_number": zip_file_item.get("supply_point_number"),
                 "updated_by": get_sysuser(),
                 "updated_at": current_time.strftime("%Y/%m/%d %H:%M:%S"),
             }
-            with get_session() as session:
-                try:
-                    sql_query = load_sql_file("update_zip_flg.sql")
-                    session.execute(text(sql_query), update_params)
-                except Exception as e:
-                    session.rollback()
-                    self.logger.error(f"t_power_report_mng_info Update error:{e}")
-                    raise DatabaseError
-                # 同じzipは1回だけDBに挿入
-                zip_key = (zip_name, zip_path)
-                if zip_key not in processed_zips:
-                    insert_params = {
-                        "file_name": zip_name,
-                        "file_path": zip_path,
-                        "file_created_at": date.today().strftime("%Y/%m/%d %H:%M:%S"),
-                        "create_status": CreatedStatus.DONE.value,
-                        "org_id": zip_file_item.get("org_id"),
-                        "user_org_name": zip_file_item.get("user_org_name"),
-                        "sales_user_name": zip_file_item.get("sales_user_name"),
-                        "target_year_month": target_year_month,
-                        "syousapo_flg": zip_file_item.get("syousapo_flg"),
-                        "created_by": get_sysuser(),
-                        "created_at": current_time.strftime("%Y/%m/%d %H:%M:%S"),
-                        "updated_by": "",
-                        "updated_at": None,
-                    }
-                    try:
-                        sql_query = load_sql_file("insert_user_power_report.sql")
-                        session.execute(text(sql_query), insert_params)
-                    except Exception as e:
-                        session.rollback()
-                        self.logger.error(
-                            f"t_user_power_report_mng_info Insert error:{e}"
-                        )
-                        raise DatabaseError
-                    processed_zips.add(zip_key)
-                # 元ファイルの削除
-                file_path = zip_file_item["info"].get("file_path")
-                if file_path and file_path not in processed_files:
-                    try:
-                        os.remove(file_path)
-                        processed_files.append(file_path)
-                    except Exception:
-                        raise FileNotFoundError
-                try:
-                    session.commit()
-                except Exception as e:
-                    session.rollback()
-                    self.logger.error(f"commit error:{e}")
-                    raise DatabaseError
-        self.logger.info("TBL情報INSERT、レポート削除完了")
-        return
+            sql_query = load_sql_file("update_zip_flg.sql")
+            session.execute(text(sql_query), update_params)
+        except Exception as e:
+            session.rollback()
+            self.logger.error(f"t_power_report_mng_info Update error:{e}")
+            raise DatabaseError
+
+    def insert_zip_info(
+        self,
+        session,
+        zip_file_item: dict,
+        target_year_month: str,
+        current_time,
+        processed_zips: set,
+        zip_name: str,
+        zip_path: str,
+    ):
+        """ZIP情報をDBに挿入（重複チェック）
+        Args:
+            session: DBセッション
+            zip_file_item (dict): ZIP化ファイル情報
+            target_year_month (str): 対象年月
+            current_time: 現在時刻
+            processed_zips (set): 処理済みZIPファイル
+            zip_name (str): ZIPファイル名
+            zip_path (str): ZIPファイルパス
+        Raise:
+            DatabaseError
+        """
+        zip_key = (zip_name, zip_path)
+        if zip_key in processed_zips:
+            return
+
+        try:
+            insert_params = {
+                "file_name": zip_name,
+                "file_path": zip_path,
+                "file_created_at": date.today().strftime("%Y/%m/%d %H:%M:%S"),
+                "create_status": ZipCreateStatus.DONE.value,
+                "org_id": zip_file_item.get("org_id"),
+                "user_org_name": zip_file_item.get("user_org_name"),
+                "sales_user_name": zip_file_item.get("sales_user_name"),
+                "target_year_month": target_year_month,
+                "syousapo_flg": zip_file_item.get("syousapo_flg"),
+                "created_by": get_sysuser(),
+                "created_at": current_time.strftime("%Y/%m/%d %H:%M:%S"),
+                "updated_by": "",
+                "updated_at": None,
+            }
+            sql_query = load_sql_file("insert_user_power_report.sql")
+            session.execute(text(sql_query), insert_params)
+            processed_zips.add(zip_key)
+        except Exception as e:
+            session.rollback()
+            self.logger.error(f"t_user_power_report_mng_info Insert error:{e}")
+            raise DatabaseError
+
+    def delete_original_file(
+        self,
+        zip_file_item: dict,
+        processed_files: list,
+    ):
+        """元ファイルを削除（重複チェック）
+        Args:
+            zip_file_item (dict): ZIP化ファイル情報
+            processed_files (list): 処理済みファイル
+        Raise:
+            FileNotFoundError
+        """
+        file_path = zip_file_item["info"].get("file_path")
+        if not file_path or file_path in processed_files:
+            return
+
+        try:
+            os.remove(file_path)
+            processed_files.append(file_path)
+        except Exception:
+            raise FileNotFoundError

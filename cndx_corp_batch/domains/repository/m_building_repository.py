@@ -1,6 +1,8 @@
 from typing import Iterable
 
+from cndx_corp_batch.common.entity.t_building_info_entity import TBuildingInfo
 from sqlalchemy.orm import Session
+from sqlalchemy import and_
 
 from cndx_corp_batch.common.entity.m_building_entity import MBuilding
 
@@ -21,15 +23,18 @@ class MBuildingRepository:
         )
 
     def find_by_conditions(self, *filters):
-        query = self.session.query(MBuilding).filter(*filters)
-
-        sql = str(
-            query.statement.compile(
-                dialect=self.session.bind.dialect,
-                compile_kwargs={"literal_binds": True},
+        query = (
+            self.session.query(MBuilding)
+            .join(
+                TBuildingInfo,
+                and_(
+                    MBuilding.corporate_number == TBuildingInfo.corporate_number,
+                    MBuilding.agreement_category == TBuildingInfo.agreement_category,
+                    MBuilding.building_id == TBuildingInfo.building_id,
+                )
             )
+            .filter(*filters)
+            .distinct()
         )
 
-        # print(sql)
-
-        return self.session.query(MBuilding).filter(*filters).all()
+        return query.all()

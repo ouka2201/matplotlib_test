@@ -5,8 +5,8 @@ from sqlalchemy import text
 from cndx_corp_back.common.database_manager import get_scoped_session
 from cndx_corp_back.constant.handover_constants import (
     HANDOVER_ALREADY_PROCESSED,
-    HANDOVER_STATUS_PLANNED,
     HANDOVER_SOURCE_WITHOUT_COMPANIES,
+    HANDOVER_STATUS_PLANNED,
     HANDOVER_TYPE_BULK,
     HANDOVER_TYPE_INDIVIDUAL,
     HANDOVER_UNASSIGNED_COMPANY,

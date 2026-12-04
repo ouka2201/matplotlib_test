@@ -1,6 +1,7 @@
-from sqlalchemy import Boolean, Column, DateTime, Integer, Numeric, PrimaryKeyConstraint, String, func
-from sqlalchemy.orm import Mapped, declarative_base, mapped_column
-from sqlalchemy.orm.base import Mapped
+from sqlalchemy import (
+    Boolean, DateTime, Integer, Numeric
+    , PrimaryKeyConstraint, String, func)
+from sqlalchemy.orm import declarative_base, mapped_column
 
 Base = declarative_base()
 
@@ -8,7 +9,11 @@ Base = declarative_base()
 class TMonthlyBuildingEnergyAggregation(Base):
     __tablename__ = 't_monthly_building_energy_aggregation'
     __table_args__ = (
-        PrimaryKeyConstraint('corporate_number', 'agreement_category', 'org_id', 'building_id', 'energy_code', 'target_year_month', 'registration_seq', 'supplier_reg_no', name='t_monthly_building_energy_aggregation_pkey'),
+        PrimaryKeyConstraint(
+            'corporate_number', 'agreement_category', 'org_id'
+            , 'building_id', 'energy_code', 'target_year_month', 'registration_seq'
+            , 'supplier_reg_no', 'supply_menu' 
+            , name='t_monthly_building_energy_aggregation_pkey'),
         {'comment': '月別建物エネルギー集計情報', 'schema': 'db_corp'}
     )
 
@@ -35,7 +40,7 @@ class TMonthlyBuildingEnergyAggregation(Base):
     energy_quantity_for_report = mapped_column(Numeric(25, 10), comment='エネルギー使用量（レポート）')
     energy_unit_for_report = mapped_column(String(20), comment='エネルギー使用量単位（レポート）')
     supplier_name = mapped_column(String(100), comment='供給事業者名')
-    supply_menu = mapped_column(String(100), comment='供給メニュー')
+    supply_menu = mapped_column(String(100), comment='供給メニュー', default='メニュー未設定')
     supply_conditions = mapped_column(String(100), comment='供給条件')
     heat_converted_energy_usage = mapped_column(Numeric(25, 10), comment='熱量換算エネルギー使用量')
     heat_converted_energy_usage_zeb = mapped_column(Numeric(25, 10), comment='熱量換算エネルギー使用量(ZEB)')

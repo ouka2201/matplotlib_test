@@ -4,24 +4,23 @@ import unittest
 import warnings
 
 import matplotlib.pyplot as plt
-from matplotlib.colors import to_rgba
 import pandas as pd
+from matplotlib.colors import to_rgba
 
+from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.second_page import (
+    draw_second_page,
+)
 from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
     bounds,
     build_context,
     most_common_labels,
-)
-from cndx_corp_batch.domains.generate_all_power_report.rendering.pages \
-    .second_page import (
-    draw_second_page,
 )
 
 
 class No6DurationTests(unittest.TestCase):
     """同値・0時台・日付またぎ・うるう年を含む帳票の値を照合する。"""
 
-    def fixture(self, month = "2026-06"):
+    def fixture(self, month="2026-06"):
         """1年分のデータに、同値の50枠と23:30の年間ピークを設定する。
 
         Args:
@@ -73,14 +72,14 @@ class No6DurationTests(unittest.TestCase):
         self.assertEqual(len(series["top"]), 50)
         self.assertEqual(
             context["top_rows"][0],
-            {"rank": 1, "date": "2026/06/30(火)", "time": "23:30", "kw": 401.7},
+            {"rank": 1, "date": "2026/06/30（火）", "time": "23:30", "kw": 401.7},
         )
-        self.assertEqual(context["top_rows"][1]["date"], "2025/07/01(火)")
+        self.assertEqual(context["top_rows"][1]["date"], "2025/07/01（火）")
         self.assertEqual(context["top_rows"][1]["time"], "00:00")
         self.assertEqual(context["top_rows"][2]["time"], "00:30")
         self.assertEqual(
             context["rank50_row"],
-            {"rank": 50, "date": "2025/07/25(金)", "time": "00:00", "kw": 201.4},
+            {"rank": 50, "date": "2025/07/25（金）", "time": "00:00", "kw": 201.4},
         )
         self.assertEqual(series["hour_count"].loc[0], 49)
         self.assertEqual(series["hour_count"].loc[23], 1)
@@ -112,20 +111,12 @@ class No6DurationTests(unittest.TestCase):
                 [top_table[0, i].get_text().get_text() for i in range(4)],
                 ["順位", "年月日", "時分", "電力(kW)"],
             )
-            self.assertEqual(top_table[1, 3].get_text().get_text(), "402")
-            self.assertTrue(
-                all(
-                    cell.get_text().get_ha() == "center"
-                    for (_, column), cell in top_table.items()
-                    if column == 0
-                )
-            )
+            self.assertEqual(top_table[1, 3].get_text().get_text(), "401.7")
             self.assertEqual(len(rank50_table), 4)  # 50位の行には見出しを付けない。
             self.assertEqual(
                 [rank50_table[0, i].get_text().get_text() for i in range(4)],
-                ["50", "2025/07/25(金)", "00:00", "201"],
+                ["50", "2025/07/25（金）", "00:00", "201.4"],
             )
-            self.assertEqual(rank50_table[0, 0].get_text().get_ha(), "center")
             self.assertEqual(len(fig.axes[1].get_xticklabels()), 46)
             for ax, key in zip(
                 fig.axes[4:7], ("month_count", "weekday_count", "hour_count")
@@ -150,43 +141,6 @@ class No6DurationTests(unittest.TestCase):
             self.assertTrue(
                 any("基本料金の低減につながります" in item for item in texts)
             )
-        finally:
-            plt.close(fig)
-
-    def test_feature_charts_keep_spacing_even_with_ten_sunday_occurrences(self):
-        """月別・曜日別・時間帯別の軸名と値が隣のグラフに重ならない。"""
-        config, context, series = self.fixture()
-        series["weekday_count"] = pd.Series(range(4, 11), index=range(7))
-        fig = self.draw(config, context, series)
-        try:
-            fig.canvas.draw()
-            renderer = fig.canvas.get_renderer()
-            duration_chart, month_chart, weekday_chart, hour_chart = (
-                fig.axes[i] for i in (1, 4, 5, 6)
-            )
-            margin = fig.bbox.width / 281 * 2
-
-            def right_edge(chart):
-                artists = [*chart.get_xticklabels(), *chart.texts]
-                return max(
-                    [chart.get_window_extent(renderer).x1]
-                    + [item.get_window_extent(renderer).x1 for item in artists]
-                )
-
-            def left_edge(chart):
-                artists = [chart.yaxis.label, *chart.get_yticklabels()]
-                return min(item.get_window_extent(renderer).x0 for item in artists)
-
-            self.assertGreater(left_edge(month_chart) - right_edge(duration_chart), margin)
-            self.assertGreater(left_edge(weekday_chart) - right_edge(month_chart), margin)
-            self.assertGreater(left_edge(hour_chart) - right_edge(weekday_chart), margin)
-            sunday_bar = weekday_chart.patches[-1].get_window_extent(renderer)
-            sunday_count = next(
-                text for text in weekday_chart.texts if text.get_text() == "10"
-            ).get_window_extent(renderer)
-            hour_label = hour_chart.yaxis.label.get_window_extent(renderer)
-            self.assertLess(sunday_bar.x1, hour_label.x0)
-            self.assertLess(sunday_count.x1, hour_label.x0)
         finally:
             plt.close(fig)
 

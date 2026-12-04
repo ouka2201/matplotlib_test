@@ -1,4 +1,4 @@
-"""期限切れのデータを物理削除する日次バッチを起動する。"""
+"""期限切れデータを物理削除する日次バッチ。"""
 
 import argparse
 import sys
@@ -24,13 +24,19 @@ def main(argv=None) -> int:
         正常終了時は0、削除処理で例外が発生した場合は1。
     """
     parser = argparse.ArgumentParser(description="定期削除 (BLMMRCRDELETE)")
-    parser.add_argument("--batch-date", type=datetime.fromisoformat, help="再実行日時 (YYYY-MM-DD[THH:MM:SS])")
+    parser.add_argument(
+        "--batch-date",
+        type=datetime.fromisoformat,
+        help="再実行日時 (YYYY-MM-DD[THH:MM:SS])",
+    )
     args = parser.parse_args(argv)
     config = replace(load_config(), batch_name="BLMMRCRDELETE")
     with BatchContext(config) as context:
         setup_logging(context.batch_id, context.batch_name)
         try:
-            batch_at = args.batch_date or datetime.now(ZoneInfo(config.timezone)).replace(tzinfo=None)
+            batch_at = args.batch_date or datetime.now(
+                ZoneInfo(config.timezone)
+            ).replace(tzinfo=None)
             PeriodicDeleteJob(context, batch_at).run()
             return 0
         except Exception:

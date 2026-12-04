@@ -774,7 +774,7 @@ def get_building_month_entity(
         str(energyRowData.SUPPLIER_NAME) if bool(energyRowData.SUPPLIER_NAME) else None
     )
     tMonthlyBuildingEnergyAggregation.supply_menu = (
-        str(energyRowData.SUPPLY_MENU) if bool(energyRowData.SUPPLY_MENU) else None
+        str(energyRowData.SUPPLY_MENU) if bool(energyRowData.SUPPLY_MENU) else 'メニュー未設定'
     )
 
     tMonthlyBuildingEnergyAggregation.entry_draft_flag = int(
@@ -2075,56 +2075,16 @@ def get_building_month_df(
             "energy_code",
             "target_year_month",
             "supplier_reg_no",
+            "supply_menu"
         ]
 
-        # 数値列は sum
-        # agg_dict = {col: "sum" for col in sum_cols}
-
-        # # それ以外の列は group 内の最後の行を残す
-        # for col in building_month_df.columns:
-        #     if col not in agg_keys + sum_cols:
-        #         agg_dict[col] = "last"
-
-        # # groupby 集計（キーごとに最後の行の値を残す）
-        # df_building_month_grouped = building_month_df.groupby(agg_keys, as_index=False).agg(agg_dict)
-
-        # # df_energyInfo から ENERGY_QUANTITY が未設定（NaN / None）のデータを抽出
-        # empty_energy_df = new_df_energyInfo[
-        #     new_df_energyInfo["ENERGY_QUANTITY"].isna()
-        #     | (new_df_energyInfo["ENERGY_QUANTITY"].astype(str).str.strip() == "")
-        # ]
-
-        # # 除外対象とするキー項目を building_month_df 側の列名に合わせて抽出（重複排除）
-        # exclude_keys = (
-        #     empty_energy_df[
-        #         ["BUILDING_ID", "YEAR_MONTH", "ENERGY_CODE", "SUPPLIER_REG_NO"]
-        #     ]
-        #     .rename(columns={
-        #         "BUILDING_ID": "building_id",
-        #         "YEAR_MONTH": "target_year_month",
-        #         "ENERGY_CODE": "energy_code",
-        #         "SUPPLIER_REG_NO": "supplier_reg_no"
-        #     })
-        #     .drop_duplicates()
-        # )
-
-        # # building_month_df から該当するレコードを除外
-        # building_month_df = (
-        #     building_month_df
-        #     .merge(
-        #         exclude_keys,
-        #         on=["building_id", "target_year_month", "energy_code", "supplier_reg_no"],
-        #         how="left",
-        #         indicator=True
-        #     )
-        #     .query("_merge == 'left_only'")
-        #     .drop(columns="_merge")
-        # )
-
-        df_sum = building_month_df.groupby(agg_keys, as_index=False)[sum_cols].sum()
+        df_sum = building_month_df.groupby(
+            agg_keys, 
+            as_index=False,
+            dropna=False)[sum_cols].sum()
 
         # # グループ内最大 excel_row の index を取得
-        idx = building_month_df.groupby(agg_keys)["excel_row"].idxmax()
+        idx = building_month_df.groupby(agg_keys, dropna=False)["excel_row"].idxmax()
 
         # 代表行を取得（sum_cols と agg_keys を除いた列）
         pick_cols = [
@@ -2145,14 +2105,6 @@ def get_building_month_df(
         # 必要に応じてリスト化
         result_list = df_building_month_grouped.to_dict(orient="records")
 
-        # # モデル定義から有効なカラムを取得
-        # valid_cols = [col.name for col in TMonthlyBuildingEnergyAggregation.__table__.columns]
-
-        # # 想定外の列を除外
-        # rep_df = rep_df[[c for c in rep_df.columns if c in valid_cols]]
-
-        # # 辞書リストに変換
-        # result_list = rep_df.to_dict(orient="records")
         db_cols = [c.name for c in TMonthlyBuildingEnergyAggregation.__table__.columns]
 
         result_entity_list = [
@@ -2174,6 +2126,7 @@ def get_building_month_df(
                 row.energy_code,
                 row.target_year_month,
                 row.supplier_reg_no,
+                row.supply_menu
             )
             # DB返却順を保持（.first() 再現）
             _existing_bm_bucket[key].append(row)
@@ -2198,6 +2151,7 @@ def get_building_month_df(
                 bm_entity.energy_code,
                 bm_entity.target_year_month,
                 bm_entity.supplier_reg_no,
+                bm_entity.supply_menu
             )
 
             # .first() 再現

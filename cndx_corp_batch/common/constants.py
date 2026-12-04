@@ -7,7 +7,7 @@ class ReportType(Enum):
     CN_REPORT_PDF = "1"
 
     """電力見える化レポート"""
-    ELEC_VISUAL_PDF = ("6",)
+    ELEC_VISUAL_PDF = "6",
 
 
 class ReportStatus(Enum):
@@ -20,7 +20,6 @@ class ReportStatus(Enum):
 
     """作成エラー"""
     ERROR = "9"
-
 
 class CreatedStatus(Enum):
     """作成依頼"""
@@ -38,11 +37,24 @@ class CreatedStatus(Enum):
 
     """エラー"""
     ERROR = "5"
-
-
+    
 class ImportedStatus(Enum):
     """完了"""
+    DONE = "3"
 
+    """エラー"""
+    ERROR = "5"
+
+
+class ZipCreateStatus(Enum):
+    """作成依頼"""
+
+    REQUEST = "1"
+
+    """作成中"""
+    WORKING = "2"
+
+    """完了"""
     DONE = "3"
 
     """エラー"""

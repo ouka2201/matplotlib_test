@@ -1,0 +1,5 @@
+[flake8]
+max-line-length = 88
+extend-ignore = E203,W503,W504
+extend-select = N801,N802,N803,N806,N818,E111,E114,E117,W191,F401,F841,I,E722,E711,E712,B006,T201,S608,ANN001,ANN201,E501,C901
+max-complexity = 10

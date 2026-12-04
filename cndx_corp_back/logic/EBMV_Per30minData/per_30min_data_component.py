@@ -35,7 +35,10 @@ class Per30minDataComponent:
         org_id = request_dict.get("org_id", "").strip()
 
         logger.info(
-            f"30分値登録状況データ取得開始: corporate_number={corp_number_val}, building_id={building_id_val}"
+            (
+                f"30分値登録状況データ取得開始: corporate_number={corp_number_val}, "
+                f"building_id={building_id_val}"
+            )
         )
 
         try:
@@ -56,9 +59,15 @@ class Per30minDataComponent:
                     func.max(TElectricityData30min.file_update_date).label(
                         "file_update_date"
                     ),
-                    func.max(TElectricityData30min.arve_corp_name).label("ARVE_CORP_NAME"),
-                    func.max(TElectricityData30min.arve_office_code).label("ARVE_OFFICE_CODE"),
-                    func.max(TElectricityData30min.arve_customer_number).label("ARVE_CUSTOMER_NUMBER"),
+                    func.max(TElectricityData30min.arve_corp_name).label(
+                        "ARVE_CORP_NAME"
+                    ),
+                    func.max(TElectricityData30min.arve_office_code).label(
+                        "ARVE_OFFICE_CODE"
+                    ),
+                    func.max(TElectricityData30min.arve_customer_number).label(
+                        "ARVE_CUSTOMER_NUMBER"
+                    ),
                 ).filter(
                     TElectricityData30min.corp_number == corp_number_val,
                     TElectricityData30min.agreement_category == agreement_category_val,
@@ -67,7 +76,9 @@ class Per30minDataComponent:
 
                 if building_id_val:  # 値がNoneや空文字でない場合
                     query = query.filter(
-                        TElectricityData30min.building_id.contains(building_id_val, autoescape=True)
+                        TElectricityData30min.building_id.contains(
+                            building_id_val, autoescape=True
+                        )
                     )
 
                 conditions = [
@@ -79,58 +90,12 @@ class Per30minDataComponent:
                 ]
 
                 if org_id:
-                    conditions.append(MBuilding.agreement_org  == org_id)
+                    conditions.append(MBuilding.agreement_org == org_id)
 
                 building_org_exists = (
                     exists().select_from(MBuilding).where(and_(*conditions))
                 )
 
-                # # 地銀本店ログインの場合
-                # if org_type_code == "02":
-                #     mUserOrganizationInfo = select(
-                #         MUserOrganizationInfo.org_id,
-                #     ).where(
-                #         MUserOrganizationInfo.parent_org_id == login_org_id,
-                #         MUserOrganizationInfo.delete_flg.is_(False),
-                #     )
-                #     query = query.where(
-                #         or_(
-                #             TElectricityData30min.org_id.in_([org_id, login_org_id]),
-                #             TElectricityData30min.org_id.in_(mUserOrganizationInfo)
-                #         )
-                #     )
-                # # 地銀支店ログインの場合
-                # elif org_type_code == "03":
-                #     query = query.where(
-                #         TElectricityData30min.org_id == org_id,
-                #     )
-                # elif org_type_code == "01" and role_id == "1":
-                #     #EP一般者の場合
-                #     stmt = stmt.outerjoin(
-                #         MStaffInfo,
-                #         and_(
-                #             TElectricityData30min.corp_number == MStaffInfo.corporate_number,
-                #             TElectricityData30min.agreement_category == MStaffInfo.agreement_category,
-                #             TElectricityData30min.org_id == MStaffInfo.org_id,
-                #             MStaffInfo.delete_flg.is_(False)
-                #         )
-                #     ).where(
-                #         or_(
-                #             and_(
-                #                 TElectricityData30min.agreement_category != "01",
-                #                 building_org_exists,
-                #             ),
-                #             and_(
-                #                 TElectricityData30min.agreement_category == "01",
-                #                 MStaffInfo.user_id == user_id,
-                #             ),
-                #         )
-                #     )
-                # else:
-                #     #EP、REP、TCSログインの場合
-                #     query = query.where(
-                #         building_org_exists
-                #     )
                 query = query.where(building_org_exists)
 
                 res = (
@@ -161,7 +126,8 @@ class Per30minDataComponent:
 
     def _split_overlapping_periods(self, rows):
         """
-        Split overlapping period ranges so each contiguous range maps to a single file_update_date.
+        Split overlapping period ranges so each contiguous range maps
+        to a single file_update_date.
         """
         grouped_rows = defaultdict(list)
         for row in rows:
@@ -178,6 +144,7 @@ class Per30minDataComponent:
                 row.get("building_name") or "",
                 row.get("period_from") or "",
                 row.get("building_id") or "",
+                row.get("corp_number") or "",
             )
         )
         return normalized_rows

@@ -5,7 +5,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 from flask import abort
-from sqlalchemy import or_, tuple_
+from sqlalchemy import delete, or_, tuple_
 from sqlalchemy.orm import scoped_session
 
 import cndx_corp_back.common.constants_colums as constants_colums
@@ -410,7 +410,8 @@ def get_building_month_entity(
             else None
         )  # Co2調整後排出量原単位
         tMBEA.supplier_name = supplier_name
-        tMBEA.supply_menu = supply_menu
+        if supply_menu is not None:
+            tMBEA.supply_menu = supply_menu
     energy_unit_for_law = (
         None if officeUsedEnergyInfo is None else officeUsedEnergyInfo["UNIT"],
     )  # エネルギー単位
@@ -1911,3 +1912,95 @@ def should_soft_delete_electric_supplier_by_param(
 #         if row.delete_flg:
 #             row.delete_flg = False
 #         row.updated_by = updated_by
+
+def delete_energy_info(session: scoped_session, basic_df, request_dto: InDto):
+    # 削除対象拠点エネルギー情報
+    deleted_energy_list = request_dto.deleted_energy_info
+
+    # 共通PK情報を取得する
+    corporate_number = request_dto.corporate_number
+    agreement_category = request_dto.agreement_category
+    registration_seq = request_dto.registration_seq
+    org_id = basic_df["ORG_ID"].iloc[0]
+    year = basic_df["FISCAL_YEAR"].iloc[0]
+
+    for energy in deleted_energy_list:
+        building_id = energy.building_id
+        energy_code = energy.energy_code
+
+        delete_tmonthbuilding_stmt = delete(TMonthlyBuildingEnergyAggregation).where(
+            TMonthlyBuildingEnergyAggregation.corporate_number == corporate_number,
+            TMonthlyBuildingEnergyAggregation.agreement_category == agreement_category,
+            TMonthlyBuildingEnergyAggregation.org_id == org_id,
+            TMonthlyBuildingEnergyAggregation.building_id == building_id,
+            TMonthlyBuildingEnergyAggregation.energy_code == energy_code,
+            TMonthlyBuildingEnergyAggregation.registration_seq == registration_seq
+        )
+
+        session.execute(delete_tmonthbuilding_stmt)
+
+        delete_tanuualbuilding_stmt = delete(TAnnualBuildingEnergyAggregation).where(
+            TAnnualBuildingEnergyAggregation.corporate_number == corporate_number,
+            TAnnualBuildingEnergyAggregation.agreement_category == agreement_category,
+            TAnnualBuildingEnergyAggregation.org_id == org_id,
+            TAnnualBuildingEnergyAggregation.building_id == building_id,
+            TAnnualBuildingEnergyAggregation.energy_code == energy_code,
+            TAnnualBuildingEnergyAggregation.target_year == year,
+            TAnnualBuildingEnergyAggregation.fiscal_year == year,
+            TAnnualBuildingEnergyAggregation.registration_seq == registration_seq
+        )
+
+        session.execute(delete_tanuualbuilding_stmt)
+
+        # 他のbuilding_idの月別建物が存在するか確認
+        other_tmonthbuilding_energy = session.query(
+            TMonthlyBuildingEnergyAggregation
+        ).filter(
+            TMonthlyBuildingEnergyAggregation.corporate_number == corporate_number,
+            TMonthlyBuildingEnergyAggregation.agreement_category == agreement_category,
+            TMonthlyBuildingEnergyAggregation.org_id == org_id,
+            TMonthlyBuildingEnergyAggregation.building_id != building_id,
+            TMonthlyBuildingEnergyAggregation.energy_code == energy_code,
+            TMonthlyBuildingEnergyAggregation.registration_seq == registration_seq
+        ).first()
+
+        if other_tmonthbuilding_energy is None:
+            # 月別法人も削除
+            delete_tmonthcorp_stmt = delete(TMonthlyCorporateEnergyAggregation).where(
+                TMonthlyCorporateEnergyAggregation.corporate_number == corporate_number,
+                TMonthlyCorporateEnergyAggregation.agreement_category == agreement_category,
+                TMonthlyCorporateEnergyAggregation.org_id == org_id,
+                TMonthlyCorporateEnergyAggregation.energy_code == energy_code,
+                TMonthlyCorporateEnergyAggregation.registration_seq == registration_seq
+            )
+    
+            session.execute(delete_tmonthcorp_stmt)
+
+        # 他のbuilding_idの年度建物が存在するか確認
+        other_tanuualbuilding_energy = session.query(
+            TAnnualBuildingEnergyAggregation
+        ).filter(
+            TAnnualBuildingEnergyAggregation.corporate_number == corporate_number,
+            TAnnualBuildingEnergyAggregation.agreement_category == agreement_category,
+            TAnnualBuildingEnergyAggregation.org_id == org_id,
+            TAnnualBuildingEnergyAggregation.building_id != building_id,
+            TAnnualBuildingEnergyAggregation.energy_code == energy_code,
+            TAnnualBuildingEnergyAggregation.target_year == year,
+            TAnnualBuildingEnergyAggregation.fiscal_year == year,
+            TAnnualBuildingEnergyAggregation.registration_seq == registration_seq
+        ).first()
+
+        if other_tanuualbuilding_energy is None:
+            # 年度法人も削除
+            delete_tanuualcorp_stmt = delete(TAnnualCorporateEnergyAggregation).where(
+                TAnnualCorporateEnergyAggregation.corporate_number == corporate_number,
+                TAnnualCorporateEnergyAggregation.agreement_category == agreement_category,
+                TAnnualCorporateEnergyAggregation.org_id == org_id,
+                TAnnualCorporateEnergyAggregation.energy_code == energy_code,
+                TAnnualBuildingEnergyAggregation.target_year == year,
+                TAnnualBuildingEnergyAggregation.fiscal_year == year,
+                TAnnualCorporateEnergyAggregation.registration_seq == registration_seq
+            )
+    
+            session.execute(delete_tanuualcorp_stmt)
+            

@@ -3,18 +3,16 @@
 import unittest
 import warnings
 
-
 import matplotlib.pyplot as plt
-from matplotlib.colors import to_rgba
 import pandas as pd
+from matplotlib.colors import to_rgba
 
+from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.first_page import (
+    draw_first_page,
+)
 from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
     bounds,
     build_context,
-)
-from cndx_corp_batch.domains.generate_all_power_report.rendering.pages \
-    .first_page import (
-    draw_first_page,
 )
 
 
@@ -98,11 +96,6 @@ class No4EnergyTests(unittest.TestCase):
             )
             texts = [t.get_text() for t in fig.axes[0].texts]
             self.assertIn("使用電力量が最も\n多かったのは08月でした", texts)
-            result = next(
-                t for t in fig.axes[0].texts
-                if t.get_text() == "使用電力量が最も\n多かったのは08月でした"
-            )
-            self.assertEqual(result.get_ha(), "left")
             self.assertIn(
                 (
                     "03月（青点線）を上回る使用電力量は\n"

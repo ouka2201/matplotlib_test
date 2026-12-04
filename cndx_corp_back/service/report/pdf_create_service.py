@@ -660,6 +660,7 @@ class ReportPdfCreateService:
             building_df = pd.read_sql(building_stmt, engine)
 
             gcols = {}
+            report_create_component = ReportCreateComponent(creation_id, True)
             if getattr(dto, "building_ids_for_single", None):
                 from dataclasses import dataclass
 
@@ -711,7 +712,7 @@ class ReportPdfCreateService:
                 if not group_filters:
                     df_group_name = pd.DataFrame()
                 else:
-                    df_group_name = ReportCreateComponent.pick_group_options(
+                    df_group_name = report_create_component.pick_group_options(
                         building_df, group_filters
                     )
             else:
@@ -721,10 +722,10 @@ class ReportPdfCreateService:
                 ):
                     df_group_name = pd.DataFrame()
                 else:
-                    df_group_name = ReportCreateComponent.pick_group_options(
+                    df_group_name = report_create_component.pick_group_options(
                         building_df, getattr(dto, "group_for_multibuilding", None)
                     )
-            gcols = ReportCreateComponent.extract_groups_from_df(self, df_group_name)
+            gcols = report_create_component.extract_groups_from_df(df_group_name)
 
             # 単拠点配列が指定され、かつグループ指定がない場合は、
             # MBuilding の group1..group5 数値を基に MBuildingGroup の選択肢ラベルへ置き換える

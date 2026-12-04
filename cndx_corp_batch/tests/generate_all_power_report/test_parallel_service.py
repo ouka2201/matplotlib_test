@@ -5,15 +5,15 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from cndx_corp_batch.common.logger import BatchLogger
-from cndx_corp_batch.domains.generate_all_power_report.jobs \
-    .generate_all_power_report_job import (
+from cndx_corp_batch.domains.generate_all_power_report.jobs.generate_all_power_report_job import (
     GenerateAllPowerReportJob,
 )
 
 
 def context():
     return SimpleNamespace(
-        batch_id="test", batch_name="electric_vis",
+        batch_id="test",
+        batch_name="electric_vis",
         logger=BatchLogger("test", "electric_vis"),
         config=SimpleNamespace(
             cut_off_day=15,

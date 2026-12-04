@@ -4,7 +4,6 @@ import multiprocessing
 from concurrent.futures import (
     ProcessPoolExecutor,
 )
-from typing import Any
 
 from cndx_corp_batch.common.context import BatchContext
 from cndx_corp_batch.common.time import (
@@ -19,7 +18,7 @@ from ..services.create_power_report_service import (
     multiprocessing_initializer,
 )
 from .get_power_report_target_job import GetPowerReportTargetJob
-from .register_unregistered_report_target_job import RegisterUnregisteredReportTargetJob
+from .register_report_target_job import RegisterUnregisteredReportTargetJob
 
 
 class GenerateAllPowerReportJob(BaseJob):
@@ -29,11 +28,9 @@ class GenerateAllPowerReportJob(BaseJob):
     個別の処理に失敗しても、後続の対象を処理する。
     """
 
-    def __init__(self, context: BatchContext, batch_date: Any = None) -> None:
+    def __init__(self, context: BatchContext, batch_date=None):
         """処理1・2／データ項目更新仕様説明書No.1・2：実行日から対象年月を設定する。
 
-        【補足】バッチ年月仕様の既定値は、1～14日が実行月の3か月前、
-        15日～月末が2か月前。実装では環境設定と実行日引数で指定できる。
 
         Args:
             context (BatchContext): バッチ設定とログ出力先。
@@ -54,11 +51,10 @@ class GenerateAllPowerReportJob(BaseJob):
         )
         self.get_report_target_job = GetPowerReportTargetJob(context, self.report_ymd)
 
-    def execute(self) -> Any:
+    def execute(self):
         self.logger.info("電力見える化レポート一括作成バッチ実行開始。")
 
-        # 処理3：30分値の取込が完了した対象を、
-        # 管理情報へ状態2（作成中）で登録する。
+        # 処理3：30分値の取込が完了し、管理情報に未登録の対象を、状態2（作成中）で登録する。
         self.register_report_job.execute()
 
         # 処理4：対象年月の状態2（作成中）・5（エラー）を取得する。
@@ -97,7 +93,6 @@ class GenerateAllPowerReportJob(BaseJob):
                             future.result()
                             self.logger.info("タスク %s/%s 処理終了", i, output_count)
                         except Exception:
-                            # 個別の例外を記録し、後続の対象の処理を続ける。
                             self.logger.exception(
                                 "タスク %s/%s エラー", i, output_count
                             )

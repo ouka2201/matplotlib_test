@@ -1,7 +1,6 @@
 """バッチ処理内容定義書15／帳票出力項目仕様説明書_No.6：⑤デュレーションカーブ。"""
 
 from datetime import timedelta
-from typing import Any
 
 import numpy as np
 from matplotlib.patches import Rectangle
@@ -17,7 +16,7 @@ from ..styles import (
 )
 
 
-def duration_axis(df: Any, segments: Any = 46):
+def duration_axis(df, segments=46):
     """帳票No.6 項番4：電力降順データを分割し、各区間の中央日時を横軸に表示する。
 
     区間の件数が偶数なら中央2枠のうち左側を選ぶ。日時を
@@ -25,8 +24,7 @@ def duration_axis(df: Any, segments: Any = 46):
     データ件数が分割数より少ない場合は、各データを1区間とする。
 
     Args:
-        df (pandas.DataFrame): timestamp（30分枠の開始日時）と
-            kw（平均電力）を持つデータ。
+        df (pandas.DataFrame): timestamp（30分枠の開始日時）とkw（平均電力）を持つデータ。
         segments (int): 分割数。正の整数を指定する。既定値は46。
 
     Returns:
@@ -44,8 +42,7 @@ def duration_axis(df: Any, segments: Any = 46):
     ordered = df.sort_values(["kw", "timestamp"], ascending=[False, True]).reset_index(
         drop=True
     )
-    # 設計書No.6 項番4は45分割。現実装の既定値は46分割とする。
-    # この仕様差はこの処理では変更しない。
+    # 設計書No.6 項番4は45分割。現実装の既定値は46分割（仕様差はこの処理では変更しない）。
     # 区間の件数差は最大1件。
     groups = np.array_split(np.arange(len(ordered)), min(segments, len(ordered)))
     # 日時を平均せず、中央位置にある実データを選ぶ。偶数件なら中央2件の左側。
@@ -55,7 +52,7 @@ def duration_axis(df: Any, segments: Any = 46):
     return ordered, ticks, labels
 
 
-def draw_no6(page: Any, s: Any, context: Any) -> Any:
+def draw_no6(page, s, context):
     """実績期間の電力順位と上位最大50枠の特徴を描画する。
 
     Args:
@@ -72,7 +69,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
         page.table,
     )
     duration_data = duration_axis(s["df"])
-    title(0.9, 5, f"デュレーションカーブ（{context['period']}）")
+    title(0.9, 5, f'デュレーションカーブ（{context["period"]}）')
     frames = len(s["df"])
     days = frames // 48
     text(
@@ -82,7 +79,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
         size=7,
     )
     if not context.get("has_full_year", True):
-        text(6, 11, f"実績期間：{context['actual_period']}", size=5.5)
+        text(6, 11, f'実績期間：{context["actual_period"]}', size=5.5)
     top_label = context.get("top_label", "TOP50")
     # 電力順位と日時ラベルの対応はduration_axisで決定済み。
     # ここでは並べ替え直さず、そのまま曲線と横軸を描く。
@@ -103,39 +100,31 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
         [r["rank"], r["date"], r["time"], format_number(r["kw"])]
         for r in context["top_rows"]
     ]
-    widths = [0.13, 0.43, 0.17, 0.27]
-    rank_tables = [
+    widths = [0.09, 0.46, 0.18, 0.27]
+    table(
+        1.05,
+        74.8,
+        34.5,
+        27,
+        ["順位", "年月日", "時分", "電力(kW)"],
+        top_rows,
+        widths,
+        4.2,
+    )
+    r = context["rank50_row"]
+    if r is not None:
         table(
             1.05,
-            74.8,
+            101.8,
             34.5,
-            27,
-            ["順位", "年月日", "時分", "電力(kW)"],
-            top_rows,
+            2.5,
+            None,
+            [[r["rank"], r["date"], r["time"], format_number(r["kw"])]],
             widths,
             4.2,
         )
-    ]
-    r = context["rank50_row"]
-    if r is not None:
-        rank_tables.append(
-            table(
-                1.05,
-                101.8,
-                34.5,
-                2.5,
-                None,
-                [[r["rank"], r["date"], r["time"], format_number(r["kw"])]],
-                widths,
-                4.2,
-            )
-        )
     else:
-        text(1.05, 102, f"50位の実績なし（全{context['count']}コマ）", size=5.5)
-    for rank_table in rank_tables:
-        for (_, column), cell in rank_table.get_celld().items():
-            if column == 0:
-                cell.get_text().set_ha("center")
+        text(1.05, 102, f'50位の実績なし（全{context["count"]}コマ）', size=5.5)
     peak = s["top"].iloc[0].timestamp
     note(
         40.0,
@@ -143,10 +132,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
         68.0,
         6.0,
         [
-            (
-                f"ピークは、{peak:%m月%d日%H:%M}〜"
-                f"{peak + timedelta(minutes=30):%H:%M}に発生しています"
-            ),
+            f"ピークは、{peak:%m月%d日%H:%M}〜{peak + timedelta(minutes=30):%H:%M}に発生しています",
         ],
     )
     note(
@@ -177,9 +163,9 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
     )
     text(190.5, 14.7, top_label, size=9.6, color="#e03531", bold=True, ha="right")
     specs = [
-        ("month_count", "月別", 120.0, 31.0, 35.0),
-        ("weekday_count", "曜日別", 167.0, 30.7, 29.0),
-        ("hour_count", "時間帯別", 208.0, 30.7, 72.0),
+        ("month_count", "月別", 116.8, 31.0, 42.0),
+        ("weekday_count", "曜日別", 165.9, 30.7, 27.4),
+        ("hour_count", "時間帯別", 197.3, 30.7, 83.0),
     ]
     for key, label, x, y, w in specs:
         text(
@@ -197,7 +183,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
         bars = ax.bar(
             range(len(vals)),
             vals,
-            width=0.45 if key == "weekday_count" else 0.53,
+            width=0.53,
             color=[TOP_RED if v == vals.max() else TOP_BLUE for v in vals],
         )
         ax.set_ylim(0, max(1, vals.max()) * 1.2)
@@ -214,7 +200,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
             fontsize=5.2,
             rotation=90 if key == "month_count" else 0,
         )
-        for bar, value in zip(bars, vals, strict=False):
+        for bar, value in zip(bars, vals):
             if value:
                 ax.text(
                     bar.get_x() + bar.get_width() / 2,
@@ -231,9 +217,9 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
         15.7,
         [
             f"{top_label}を見ると、以下の特徴があります",
-            f"月別で多いのは{context['top_month']}",
-            f"曜日別で多いのは{context['top_weekdays']}",
-            f"時間帯別で多いのは{context['top_hours']}",
+            f'月別で多いのは{context["top_month"]}',
+            f'曜日別で多いのは{context["top_weekdays"]}',
+            f'時間帯別で多いのは{context["top_hours"]}',
         ],
     )
     note(

@@ -1,5 +1,3 @@
-"""電力見える化レポートの未実行分岐を補う。"""
-
 import logging
 from unittest.mock import Mock
 
@@ -19,17 +17,23 @@ from cndx_corp_batch.domains.generate_all_power_report.rendering.sections.no3_fo
 )
 from cndx_corp_batch.domains.generate_all_power_report.services import (
     chart_service,
+)
+from cndx_corp_batch.domains.generate_all_power_report.services import (
     create_power_report_service as worker_module,
+)
+from cndx_corp_batch.domains.generate_all_power_report.services import (
     data_service,
     pdf_service,
     query_result_service,
-    report_service as report_service_module,
 )
-from cndx_corp_batch.domains.generate_all_power_report.services.database_source_service import (
-    NumericConversionError,
+from cndx_corp_batch.domains.generate_all_power_report.services import (
+    report_service as report_service_module,
 )
 from cndx_corp_batch.domains.generate_all_power_report.services.chart_service import (
     ChartService,
+)
+from cndx_corp_batch.domains.generate_all_power_report.services.database_source_service import (
+    NumericConversionError,
 )
 from cndx_corp_batch.domains.generate_all_power_report.services.report_service import (
     ReportService,
@@ -160,7 +164,9 @@ def test_pdf_printer_close_stops_playwright_even_when_browser_close_fails(monkey
     assert playwright.stopped is True
 
 
-def test_report_service_constructor_query_results_debug_html_and_close(monkeypatch, tmp_path):
+def test_report_service_constructor_query_results_debug_html_and_close(
+    monkeypatch, tmp_path
+):
     charts = Mock()
     html = Mock()
     printer = Mock()
@@ -188,7 +194,9 @@ def test_report_service_constructor_query_results_debug_html_and_close(monkeypat
     service.printer = Mock()
     service.html.render.return_value = "html"
     service.printer.print_html.return_value = b"pdf"
-    monkeypatch.setattr(report_service_module, "validate_data", lambda frame, month: frame)
+    monkeypatch.setattr(
+        report_service_module, "validate_data", lambda frame, month: frame
+    )
     monkeypatch.setattr(
         report_service_module,
         "build_context",
@@ -197,8 +205,7 @@ def test_report_service_constructor_query_results_debug_html_and_close(monkeypat
     service.charts.create_all.return_value = {"first_page": "image"}
     output = tmp_path / "debug" / "report.pdf"
     result = ReportService.generate_frame(
-        service,
-        object(), {"target_month": "202603"}, output, tmp_path / "debug"
+        service, object(), {"target_month": "202603"}, output, tmp_path / "debug"
     )
     assert result["status"] == "succeeded"
     assert (tmp_path / "debug" / "report.html").read_text() == "html"
@@ -246,7 +253,9 @@ def test_worker_initializer_and_close_worker(monkeypatch):
 def test_chart_service_create_all_saves_both_pages(monkeypatch):
     service = ChartService.__new__(ChartService)
     service.save = Mock(side_effect=lambda name, fig: f"{name}-image")
-    monkeypatch.setattr(chart_service, "draw_first_page", lambda series, config: "first")
+    monkeypatch.setattr(
+        chart_service, "draw_first_page", lambda series, config: "first"
+    )
     monkeypatch.setattr(
         chart_service, "draw_second_page", lambda series, context: "second"
     )
@@ -330,11 +339,7 @@ def test_no5_long_labels_are_scaled():
 
     page = FirstPageCanvas()
     months = pd.period_range("2025-07", periods=12, freq="M")
-    series = {
-        "monthly": pd.DataFrame(
-            {"max": [10**18] * 12}, index=months
-        )
-    }
+    series = {"monthly": pd.DataFrame({"max": [10**18] * 12}, index=months)}
     try:
         draw_no5(page, series, {"contract_kw": 1})
     finally:

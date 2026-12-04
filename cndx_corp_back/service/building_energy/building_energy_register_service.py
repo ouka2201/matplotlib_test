@@ -119,7 +119,9 @@ class BuildingEnergyRegisterService:
                 basic_df, corporate_df, building_df, energy_df = (
                     rii.register_input_data(session, dfs)
                 )
-
+                rai.delete_energy_info(
+                    session, basic_df, checked
+                )
                 rai.register_energy_aggregation_info(
                     session, basic_df, corporate_df, building_df, energy_df, checked
                 )
@@ -134,3 +136,5 @@ class BuildingEnergyRegisterService:
                 abort(500)
 
         return basic_df["REGISTRATION_SEQ"].iloc[0]
+
+

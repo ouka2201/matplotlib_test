@@ -1,7 +1,5 @@
 """バッチ処理内容定義書6／帳票出力項目仕様説明書_No.0：契約情報設定。"""
 
-from typing import Any
-
 from matplotlib.patches import Rectangle
 
 from ..styles import WIDTH
@@ -12,7 +10,7 @@ LABEL_BLUE = "#41aed6"
 TEXT_COLOR = "#000000"
 
 
-def draw_no0(page: Any, config: Any):
+def draw_no0(page, config):
     """No.0のタイトル帯と契約情報を、既存のページFigureに描画する。
 
     左上を原点とし、位置と寸法をmm単位で指定する。契約情報の文字幅を
@@ -51,19 +49,11 @@ def draw_no0(page: Any, config: Any):
         fontweight="bold",
         color="#101010",
     )
-    customer_number = str(config["customer_number"])
-    # ARVEの16桁は事業所コード3桁とお客さま番号13桁で表示する。
-    if (
-        len(customer_number) == 16
-        and customer_number.isascii()
-        and customer_number.isdigit()
-    ):
-        customer_number = f"{customer_number[:3]}-{customer_number[3:]}"
     rows = [
         ("ご契約名義", str(config["customer_name"])),
         ("ご契約住所", str(config["address"])),
-        ("お客さま番号", customer_number),
-        ("契約電力", f"{float(config['contract_kw']):,.0f}kW"),
+        ("お客さま番号", str(config["customer_number"])),
+        ("契約電力", f'{float(config["contract_kw"]):,.0f}kW'),
     ]
     value_texts = []
     # 青いラベルと契約情報の値を対応させ、4行を同じ間隔で並べる。

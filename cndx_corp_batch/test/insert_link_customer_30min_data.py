@@ -1,17 +1,26 @@
 """顧客情報と30分値データ連携バッチ用のテストデータを登録する。"""
 
 import argparse
+import json
+import os
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-import json
-import os
 from pathlib import Path
 from typing import Any, Iterator
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, MetaData, Numeric, String
-from sqlalchemy import Table, create_engine, select
-
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Integer,
+    MetaData,
+    Numeric,
+    String,
+    Table,
+    create_engine,
+    select,
+)
 
 TABLE_NAMES = {
     "management": "t_30min_import_mng",
@@ -128,12 +137,14 @@ def _insert_or_skip(
     key_row = _row(table, keys)
     key_columns = _column_map(table)
     condition = [
-        table.c[key_columns[name.upper()]] == value
-        for name, value in key_row.items()
+        table.c[key_columns[name.upper()]] == value for name, value in key_row.items()
     ]
-    exists = connection.execute(
-        select(next(iter(table.c))).where(*condition).limit(1)
-    ).first() is not None
+    exists = (
+        connection.execute(
+            select(next(iter(table.c))).where(*condition).limit(1)
+        ).first()
+        is not None
+    )
     if exists:
         if options.on_existing == "error":
             raise ValueError(f"{table.name}に既存キーがあります: {keys}")
@@ -368,7 +379,9 @@ def seed_database(settings: dict[str, Any], options: SeedOptions) -> dict[str, A
     start, end = options.period()
     url = settings.get("url") or os.getenv(settings.get("url_env", "DATABASE_URL"))
     if not url:
-        raise RuntimeError("DB接続先が設定されていません。urlまたはurl_envを指定してください")
+        raise RuntimeError(
+            "DB接続先が設定されていません。urlまたはurl_envを指定してください"
+        )
     engine = create_engine(url)
     try:
         if options.init_sqlite:
@@ -474,11 +487,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="顧客情報と30分値データ連携バッチのテストデータを登録します。"
     )
-    parser.add_argument("--db-config", type=Path, required=True, help="DB設定JSONのパス")
+    parser.add_argument(
+        "--db-config", type=Path, required=True, help="DB設定JSONのパス"
+    )
     parser.add_argument("--target-month", required=True, help="対象年月（YYYY-MM）")
     parser.add_argument("--count", type=int, default=3, help="供給地点数")
     parser.add_argument("--start-id", type=int, default=1, help="テスト番号の開始値")
-    parser.add_argument("--point-prefix", default="999900", help="供給地点番号の先頭")
+    parser.add_argument("--point-prefix", default="999990", help="供給地点番号の先頭")
     parser.add_argument("--days", type=int, help="対象月の先頭から生成する日数")
     parser.add_argument(
         "--value", type=Decimal, default=Decimal("1.25"), help="30分値の基準値"
@@ -486,10 +501,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--missing-count", type=int, default=0, help="欠測件数")
     parser.add_argument("--invalid-count", type=int, default=0, help="不正値件数")
     parser.add_argument(
-        "--on-existing", choices=("error", "skip"), default="error", help="既存キーの扱い"
+        "--on-existing",
+        choices=("error", "skip"),
+        default="error",
+        help="既存キーの扱い",
     )
     parser.add_argument("--dry-run", action="store_true", help="登録せず件数だけ確認")
-    parser.add_argument("--init-sqlite", action="store_true", help="SQLiteの最小テーブルを作成")
+    parser.add_argument(
+        "--init-sqlite", action="store_true", help="SQLiteの最小テーブルを作成"
+    )
     args = vars(parser.parse_args(argv))
     config_path = args.pop("db_config")
     settings = json.loads(config_path.read_text(encoding="utf-8"))

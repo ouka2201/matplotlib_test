@@ -169,7 +169,7 @@ class Import30minCustJob(BaseJob):
         self.logger.info(f"execPeriod:{self.execPeriod}")
 
         if ep_latest_create_at is not None:
-            if ep_latest_create_at.date() < self.execPeriod:
+            if ep_latest_create_at.date() < self.execPeriod.date():
                 self.delete_ep_job.execute()
 
         self._regular_ep_data()

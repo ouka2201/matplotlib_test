@@ -1,5 +1,3 @@
--- 処理3／データ項目更新仕様説明書No.3：30分値取込完了・管理情報未登録の対象を登録する。
--- 状態2（作成中）で登録し、省エネサポートサービス加入フラグをARVEのレコードタイプから設定する。
 INSERT INTO db_corp.t_power_report_mng_info (
     supply_point_number,
     target_year_month,
@@ -10,6 +8,7 @@ INSERT INTO db_corp.t_power_report_mng_info (
     create_status,
     error_message,
     file_path,
+    zip_flg,
     created_by,
     created_at
 )
@@ -23,6 +22,7 @@ SELECT
     D.create_status,
     D.error_message,
     D.file_path,
+    D.zip_flg,
     D.created_by,
     D.created_at
 FROM (
@@ -39,6 +39,7 @@ FROM (
     '2' AS create_status,
     '' AS error_message,
     '' AS file_path,
+    FALSE AS zip_flg,
     :user AS created_by,
     CAST(:created_at AS timestamp) AS created_at,
     C.supply_point_number AS is_created

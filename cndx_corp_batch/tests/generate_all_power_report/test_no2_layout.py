@@ -7,13 +7,12 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.colors import to_rgba
 
+from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.first_page import (
+    draw_first_page,
+)
 from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
     bounds,
     build_context,
-)
-from cndx_corp_batch.domains.generate_all_power_report.rendering.pages \
-    .first_page import (
-    draw_first_page,
 )
 
 
@@ -58,7 +57,7 @@ class No2LayoutTests(unittest.TestCase):
                 [str(i) for i in range(24)],
             )
             text = [item.get_text() for item in fig.axes[0].texts]
-            self.assertIn("30分ごとの需要電力の推移：2026年06月30日(火)", text)
+            self.assertIn("30分ごとの需要電力の推移：2026年06月30日（火）", text)
             self.assertIn("最大電力は、23:30〜00:00に\n発生しています", text)
         finally:
             plt.close(fig)

@@ -41,7 +41,7 @@ from cndx_corp_back.entity.t_electricity_vis_flg_snapshot_entity import (
 )
 from cndx_corp_back.entity.t_report_storage_info_entity import TReportStorageInfo
 from cndx_corp_back.entity.v_ep_30min_energy_long_entity import t_v_ep_30min_energy_long
-from cndx_corp_back.m_building_group_entity import MBuidingGroup
+from cndx_corp_back.entity.m_building_group_entity import MBuildingGroup
 from cndx_corp_back.query.query_mst import QueryMst
 from cndx_corp_back.utils.utils import get_message, get_query
 
@@ -906,6 +906,9 @@ class ReportCreateComponent:
         # 50個目の電力値取得
         # 1) DBから対象キーで絞り込みして取得
         with get_scoped_session() as session:
+            # 20261027 top50取得期間条件追加対応
+            data_min_str = data_min.strftime("%Y%m%d")
+            data_max_str = data_max.strftime("%Y%m%d")
             stmt = select(
                 t_v_ep_30min_energy_long.c.corp_number,
                 t_v_ep_30min_energy_long.c.agreement_category,
@@ -926,6 +929,7 @@ class ReportCreateComponent:
                     == dto.agreement_category,
                     # t_v_ep_30min_energy_long.c.org_id == dto.org_id,
                     t_v_ep_30min_energy_long.c.building_id == dto.building_id,
+                    t_v_ep_30min_energy_long.c.acquisition_date.between(data_min_str,data_max_str)
                 )
             )
 
@@ -1258,7 +1262,7 @@ class ReportCreateComponent:
                             dto, "site_selection_type_code", None
                         ),
                         report_created_at=now,
-                        report_created_by=dto.user_email,
+                        report_created_by=user_id,
                         delete_flg=False,
                         created_by=user_id,
                         created_at=now,
@@ -2476,7 +2480,7 @@ def _calc_ranking_cn(df: pd.DataFrame):
         (df["energy_ranking"] > 5)
         | (
             (df["energy_ranking"] == 5)
-            & ((max_rank > 5) | len(df["energy_code"].unique()) > 5)
+            & ((max_rank > 5) | energy_code_ranking.shape[0] > 5)
         ),
         "その他",
         df["energy_category_name"],
