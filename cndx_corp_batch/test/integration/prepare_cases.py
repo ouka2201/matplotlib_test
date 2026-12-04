@@ -150,7 +150,13 @@ def _reports(plan, settings, mode="standard", count=2, group=0):
         while current < end and not (mode == "empty" and i == 1):
             values = ["0" if mode == "empty" else str(10 + current.month + slot % 12) for slot in range(48)]
             if mode == "full":
-                values = ["123456789"] * 48
+                # 全枠のkW換算値を10桁にし、日別・月別・順位表も整数部のフル桁にする。
+                values = [str(900000000 + current.month * 1000000 + current.day * 10000 + slot * 100)
+                          for slot in range(48)]
+                if current.year == month.year and current.month == month.month and current.day <= 10:
+                    # TOP50の月・曜日・時間帯別グラフにも2桁の回数を作る。
+                    for slot in range(16, 21):
+                        values[slot] = str(990000000 + current.day * 1000 + slot)
             if mode != "empty" and current == month + timedelta(days=14):
                 values[34] = "999999999" if mode == "full" else "800"
             _add(plan, TABLES["daily"], t01_kyo_ctn_tok_no=point,
@@ -376,6 +382,8 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     plan["notes"].append("バッチ側のDB接続設定は準備PGとは別。commandsは参考であり自動実行しない。environmentの対象年月設定もバッチ側へ合わせる。")
     if suite == "KT1-3-03":
         points = _reports(plan, settings, mode="full" if 5 <= number <= 12 else "empty" if number >= 13 else "standard", count=3 if number >= 13 else 2)
+        if 5 <= number <= 12:
+            plan["notes"].append("整数部のフル桁用。全48枠の入力は9桁、kW換算後は10桁。日別電力量は11桁、月別電力量は13桁。TOP10・50位も10桁、TOP50の月・曜日・時間帯別の最多回数は2桁。小数部は対象外。")
         if number >= 13:
             plan["identifiers"].update(zip(("zero_usage", "no_daily_rows", "zero_contract"), points, strict=True))
             plan["notes"].append("ゼロ電力量・実績なし・契約電力ゼロの3地点を用意する。現行帳票処理は実績なし／契約電力ゼロではエラーになるため、仕様書の正常出力期待と差異がある。")
