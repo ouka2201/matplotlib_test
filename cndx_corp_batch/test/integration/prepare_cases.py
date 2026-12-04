@@ -1,0 +1,545 @@
+"""結合テストのケース番号からDB投入計画と入力ファイルを作成する。"""
+
+import argparse
+import csv
+import hashlib
+import json
+import os
+import zipfile
+from datetime import date, datetime, timedelta
+from io import BytesIO, StringIO
+from pathlib import Path
+
+from sqlalchemy import MetaData, Table, create_engine, select
+
+from ..insert_link_customer_30min_data import (
+    SeedOptions as LinkOptions,
+    _daily_rows,
+    _source_values,
+)
+from ..insert_test_data import prepare_row
+from ..prepare_link_customer_30min_cases import _existing_linked
+from ..prepare_sales_user_handover_cases import (
+    TABLE_NAMES as HANDOVER_TABLES,
+    build_plan as handover_plan,
+)
+
+CATALOG = Path(__file__).with_name("cases.json")
+TABLES = {
+    "import": "t_30min_import_mng",
+    "customer": "t_arve_customer_info",
+    "contract": "t_ep_contracted_power",
+    "daily": "t_ep_electricity_data_30min",
+    "report": "t_power_report_mng_info",
+    "zip": "t_user_power_report_mng_info",
+    "historical": "t_historical_arve_customer_info",
+    "corporate": "m_corporate_basic",
+    "details": "m_corporate_details_info",
+    "staff": "m_staff_info",
+    "building": "m_building",
+    "linked": "t_electricity_data_30min",
+}
+SLOTS = tuple(f"t01_30t_syr{i:02}" for i in range(1, 49))
+
+
+def load_catalog():
+    return json.loads(CATALOG.read_text(encoding="utf-8"))
+
+
+def _month(value, offset=0):
+    year, month = divmod(value.year * 12 + value.month - 1 + offset, 12)
+    return date(year, month + 1, 1)
+
+
+def _audit(plan):
+    return {
+        "created_by": plan["marker"],
+        "created_at": datetime.combine(plan["batch_date"], datetime.min.time()),
+        "updated_by": None,
+        "updated_at": None,
+    }
+
+
+def _add(plan, table, **row):
+    plan["rows"].setdefault(table, []).append({**_audit(plan), **row})
+
+
+def _point(plan, index):
+    return "999904" + f"{plan['start_id'] + index:016d}"
+
+
+def _pdf_bytes(label):
+    # ZIP入力用の1ページPDF。帳票内容の検証にはバッチで生成したPDFを使う。
+    stream = f"BT /F1 12 Tf 40 750 Td ({label}) Tj ET".encode("ascii")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream",
+    ]
+    result = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, obj in enumerate(objects, 1):
+        offsets.append(len(result))
+        result.extend(f"{i} 0 obj\n".encode() + obj + b"\nendobj\n")
+    start = len(result)
+    result.extend(f"xref\n0 6\n0000000000 65535 f \n".encode())
+    for offset in offsets:
+        result.extend(f"{offset:010d} 00000 n \n".encode())
+    result.extend(f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF\n".encode())
+    return bytes(result)
+
+
+def file_bytes(item):
+    if item["kind"] == "csv":
+        buffer = StringIO(newline="")
+        writer = csv.writer(buffer)
+        writer.writerow(["供給地点番号", "速報確報区分", "取得年月日", "取得成否", "電力量仕訳コード", "仕訳形態コード", "欠測時間帯件数", "不正値時間帯件数"]
+                        + [f"{slot // 2}:{'30' if slot % 2 else '00'}" for slot in range(48)])
+        for row in item["rows"]:
+            writer.writerow([row["t01_kyo_ctn_tok_no"], "確報", row["t01_get_ymd"], 0, 0, 0, 0, 0]
+                            + [row[slot] for slot in SLOTS])
+        return buffer.getvalue().encode("cp932")
+    content = _pdf_bytes(item["label"])
+    if item["kind"] == "pdf":
+        return content
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        info = zipfile.ZipInfo("integration_fixture.pdf", date_time=(2026, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        archive.writestr(info, content)
+    return buffer.getvalue()
+
+
+def _file(plan, name, kind="pdf"):
+    path = str(Path(plan["file_root"], name))
+    item = {"path": path, "kind": kind, "label": plan["marker"] + "_" + name}
+    item["sha256"] = hashlib.sha256(file_bytes(item)).hexdigest()
+    plan["files"].append(item)
+    return path
+
+
+def _reports(plan, settings, mode="standard", count=2, group=0):
+    month = date.fromisoformat(plan["target_month"] + "-01")
+    end = _month(month, 1)
+    first = _month(end, -12)
+    points = []
+    for i in range(count):
+        point = _point(plan, group + i)
+        points.append(point)
+        joined = i % 2 == 0
+        _add(plan, TABLES["customer"], cmn_supplypointspecificnum__c=point,
+             cmn_businesstype__c="2", cmn_kigyoid_fk__c=f"IT{plan['start_id'] + group + i:012d}",
+             cmn_oldcustomernum__c="0011234567890123" if mode != "empty" else "",
+             cmn_demandlocationfullname_ref__c=("名" * 1300 if mode == "full" else "結合テスト名義") if mode != "empty" else "",
+             cmn_demandlocationaddress__c=("住" * 1300 if mode == "full" else "東京都千代田区（架空）") if mode != "empty" else "",
+             recordtypeid="省エネサポートサービス" if joined else "未加入",
+             cmn_user_performanceaccountabilityrep__c=f"IT担当{plan['start_id'] + group}",
+             org_id=settings.get("org_id", "TEP"), user_org_name=settings.get("org_name", "東京電力エナジーパートナー株式会社"))
+        if mode == "zip":
+            continue
+        _add(plan, TABLES["contract"], qsqb_dcis2_spl_pt_spc_no=point,
+             qsqb_dcis2_hvpw_ctrt=2147483647 if mode == "full" else 0 if mode == "empty" and i == 2 else 1600)
+        _add(plan, TABLES["import"], supply_point_number=point,
+             target_year_month=month.strftime("%Y%m"), create_status="3",
+             error_message="", linked_error_message="", linked_date=None)
+        current = first
+        while current < end and not (mode == "empty" and i == 1):
+            values = ["0" if mode == "empty" else str(10 + current.month + slot % 12) for slot in range(48)]
+            if mode == "full":
+                values = ["123456789"] * 48
+            if mode != "empty" and current == month + timedelta(days=14):
+                values[34] = "999999999" if mode == "full" else "800"
+            _add(plan, TABLES["daily"], t01_kyo_ctn_tok_no=point,
+                 t01_get_ymd=current.strftime("%Y%m%d"), t01_kskj_ksu="0", t01_fsij_ksu="0",
+                 **dict(zip(SLOTS, values, strict=True)))
+            current += timedelta(days=1)
+    return points
+
+
+def _report_row(plan, point, index, status="3", zip_flg=False):
+    month = plan["target_month"].replace("-", "")
+    joined = index % 2 == 0
+    company = next(row["cmn_kigyoid_fk__c"] for row in plan["rows"][TABLES["customer"]]
+                   if row["cmn_supplypointspecificnum__c"] == point)
+    name = f"{company}_{point}{'_syousapo' if joined else ''}_{month}.pdf"
+    path = _file(plan, name) if status == "3" else ""
+    _add(plan, TABLES["report"], supply_point_number=point, target_year_month=month,
+         company_id=company, syousapo_flg=joined, create_status=status,
+         zip_flg=zip_flg, file_name=name if path else "", file_path=path,
+         report_created_at=_audit(plan)["created_at"] if path else None, error_message="")
+
+
+def _zip_inputs(plan, settings, active=True, group=0):
+    points = _reports(plan, settings, mode="zip", group=group)
+    for i, point in enumerate(points):
+        _report_row(plan, point, i, zip_flg=not active)
+    return points
+
+
+def _handover(plan, settings):
+    number = plan["case"]
+    cases = [(19, 0)] if number != 4 else [(19, 0), (38, 10), (19, 20)]
+    for unit, offset in cases:
+        source = handover_plan(str(unit), start_id=plan["start_id"] + offset,
+                               identifiers=settings.get("identifiers"),
+                               agreement_category=settings.get("agreement_category", "01"),
+                               energy_code=settings.get("energy_code", "ELECTRICITY"))
+        plan["identifiers"].update({f"{key}_{offset}": value for key, value in source["identifiers"].items()})
+        for key, rows in source["rows"].items():
+            for original in rows:
+                row = {name.lower(): value for name, value in original.items()}
+                row.update(_audit(plan))
+                if key == "handover":
+                    row.update(handover_schedule_date=plan["batch_date"].strftime("%Y%m%d"),
+                               insert_datetime=_audit(plan)["created_at"] + timedelta(minutes=30))
+                    if number == 1:
+                        row.update(handover_status="0", handovered_at=_audit(plan)["created_at"])
+                if number == 4 and offset == 20 and key == "staff":
+                    continue
+                plan["rows"].setdefault(HANDOVER_TABLES[key], []).append(row)
+    plan["commands"].append(_command("sales_user_handover_batch", plan))
+    if number == 4:
+        plan["manual_actions"].append("正常・建物マスタ不足によるエラー・引継元担当者なしによる予定削除の3法人を確認する。")
+    plan["notes"].append("引継用ユーザー・組織・同意ルート・エネルギーマスタは既存検証マスタを使用する。必要に応じて設定JSONのidentifiers等を指定する。")
+
+
+def _retention(plan):
+    batch_at = plan["batch_at"]
+    for i, expired in enumerate((False,) if plan["case"] == 1 else (False, True)):
+        point = _point(plan, i)
+        two = _month(batch_at, -24 - int(expired)).strftime("%Y%m")
+        five = _month(batch_at, -60 - int(expired)).strftime("%Y%m")
+        six = _month(batch_at, -6 - int(expired)).strftime("%Y%m")
+        from ...domains.periodic_delete.jobs.periodic_delete_job import months_before
+
+        day = months_before(batch_at, 60) - timedelta(days=int(expired))
+        name = f"retention_{i}.zip"
+        _add(plan, TABLES["zip"], org_id=f"IT{plan['start_id']}",
+             user_org_name="定期削除テスト", sales_user_name=f"IT担当{plan['start_id']}",
+             target_year_month=two, syousapo_flg=False, create_status="3",
+             file_name=name, file_path=_file(plan, name, "zip"), file_created_at=batch_at)
+        _add(plan, TABLES["report"], supply_point_number=point, target_year_month=two,
+             syousapo_flg=False, create_status="3", zip_flg=True)
+        _add(plan, TABLES["daily"], t01_kyo_ctn_tok_no=point, t01_get_ymd=day.strftime("%Y%m%d"),
+             t01_kskj_ksu="0", t01_fsij_ksu="0", **dict.fromkeys(SLOTS, "0"))
+        _add(plan, TABLES["import"], supply_point_number=point, target_year_month=five,
+             create_status="3", linked_date=None)
+        _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=point, acquisition_year_month=six)
+    plan["commands"].append(_command("periodic_delete", plan, timestamp=True))
+    plan["notes"].append("保持期間ちょうどの残存行と、期限超過の削除行を用意する。計画書にないCO2集計レポートは生成しないが、現行バッチでは削除対象になる。")
+
+
+def _link(plan, settings):
+    number = plan["case"]
+    serial = plan["start_id"]
+    point = _point(plan, 0)
+    target = plan["target_month"]
+    now = _audit(plan)["created_at"]
+    options = LinkOptions(target_month=target, count=1, start_id=serial)
+    values = _source_values(serial, point, options, now)
+    values = {key: {k.lower(): v for k, v in row.items()} for key, row in values.items()}
+    corporate = f"{9800000000000 + serial:013d}"
+    org = settings.get("org_id", "TEP")
+    building = values["building"]
+    building.update(corporate_number=corporate, building_id=corporate + "IT01", org_id=org,
+                    agreement_org=org, agreement_category=settings.get("agreement_category", "01"))
+    values["corporate"].update(corporate_number=corporate,
+                               company_address_prefecture="13", company_address_city="千代田区（架空）")
+    for key in ("corporate", "building", "customer", "management"):
+        values[key].update(_audit(plan))
+    daily = [{k.lower(): v for k, v in row.items()}
+             for row in _daily_rows(point, serial, *options.period(), options, now)]
+    for row in daily:
+        row.update(_audit(plan))
+    for key, table in (("corporate", "corporate"), ("customer", "customer"), ("management", "import")):
+        plan["rows"][TABLES[table]] = [values[key]]
+    plan["rows"][TABLES["building"]] = [] if number == 3 else [building]
+    plan["rows"][TABLES["daily"]] = daily
+    _add(plan, TABLES["details"], corporate_number=corporate,
+         agreement_category=building["agreement_category"], org_id=org, delete_flg=False)
+    if settings.get("user_id"):
+        _add(plan, TABLES["staff"], corporate_number=corporate,
+             agreement_category=building["agreement_category"], org_id=org,
+             user_id=settings["user_id"], consent_receipt_date="20260101", delete_flg=False)
+    plan["rows"][TABLES["linked"]] = []
+    if number in (1, 2, 6):
+        upper = {key: {k.upper(): v for k, v in row.items()} for key, row in values.items()}
+        for day in daily:
+            row = {k.lower(): v for k, v in _existing_linked(upper, {k.upper(): v for k, v in day.items()}).items()}
+            row.update(_audit(plan), delete_flg=False, arve_corp_name="上書き前ARVE名義",
+                       arve_office_code="999", arve_customer_number="9999999999999")
+            plan["rows"][TABLES["linked"]].append(row)
+    plan["identifiers"].update(corporate_number=corporate, supply_point_number=point,
+                               building_id=building["building_id"], ep_customer_number=building["ep_customer_number"])
+    if number == 3:
+        plan["manual_actions"].append("画面から、計画JSONのbuilding_id・ep_customer_number・supply_point_numberで拠点を新規登録してから連携バッチを実行する。")
+    if number in (4, 5):
+        building["ep_customer_number"] = "0000000000000"
+        building["supply_point_number"] = None
+        plan["manual_actions"].append("画面で拠点のお客さま番号を計画JSONのep_customer_numberへ更新し、供給地点が設定されたことを確認してからバッチを実行する。")
+        if number == 5:
+            # 紐付け済みの管理行は対象抽出SQLで除外される。
+            values["management"]["linked_date"] = now
+            plan["notes"].append("ケース5は取込管理を紐付け済みにして、更新後も再登録されない条件にする。仕様書には具体的な除外条件の指定がない。")
+    if number == 6:
+        values["management"]["linked_date"] = now
+        plan["manual_actions"].append("画面で拠点を削除後、連携バッチを実行する。生データ削除の実装有無も確認する。")
+        plan["notes"].append("現行の連携バッチは建物の削除に追従して生データをDELETEするSQLを持たないため、仕様書の削除期待と差異がある。")
+    if number == 2:
+        item = {"path": str(Path(plan["file_root"], "upload_30min.csv")), "kind": "csv", "rows": daily}
+        item["sha256"] = hashlib.sha256(file_bytes(item)).hexdigest()
+        plan["files"].append(item)
+        plan["manual_actions"].append("まず連携バッチでARVE項目の上書きを確認し、その後、画面から同じ供給地点・取得日の30分値をアップロードしてARVE3項目が空白になることを確認する。")
+        plan["notes"].append("upload_30min.csvはShift_JISの供給地点番号形式。現行アップロード実装のorg_idはTEP固定のため、ケース2のorg_idはTEPを使用する。")
+    plan["commands"].append(_command("link_customer_30min", plan))
+    plan["notes"].append("EP管理者でログインする。ユーザー・組織・同意ルートは検証環境の既存マスタを使用し、org_id・user_idを設定する。")
+
+
+def _command(entrypoint, plan, timestamp=False):
+    when = plan["batch_at"].isoformat() if timestamp else plan["batch_date"].isoformat()
+    return f"python -m cndx_corp_batch.entrypoints.{entrypoint} --batch-date {when}"
+
+
+def _parallel(plan, settings):
+    number = plan["case"]
+    if number in (1, 2, 3):
+        _reports(plan, settings, group=0)
+    if number == 1:
+        for row in plan["rows"][TABLES["import"]]:
+            row["create_status"] = "1"
+        for row in plan["rows"][TABLES["customer"]]:
+            _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=row["cmn_supplypointspecificnum__c"],
+                 acquisition_year_month=_month(plan["batch_date"], -2).strftime("%Y%m"))
+        plan["manual_actions"].append("外部検証環境へ本計画の供給地点を含むARVE・EP応答データを用意する。AをAPI利用可能時間に起動し、B/CはAの取込確定前に空振りとなる順序で確認する。")
+        plan["notes"].append("Aの外部API・TDVデータはローカルDB投入だけでは準備できない。生成済みの顧客・契約電力・日別実績を連携元の準備値として使用する。")
+    else:
+        # AのARVE再取得を抑止し、取込完了行により通常・新規顧客の抽出も0件にする。
+        for row in list(plan["rows"].get(TABLES["customer"], [])):
+            _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=row["cmn_supplypointspecificnum__c"],
+                 acquisition_year_month=_month(plan["batch_date"], 1).strftime("%Y%m"))
+    if number in (3, 4):
+        points = _zip_inputs(plan, settings, group=100)
+        for point in points:
+            _add(plan, TABLES["import"], supply_point_number=point,
+                 target_year_month=plan["target_month"].replace("-", ""), create_status="3", linked_date=None)
+            _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=point,
+                 acquisition_year_month=_month(plan["batch_date"], 1).strftime("%Y%m"))
+    if number in (2, 3):
+        plan["manual_actions"].append("Bの作成が未完了の間にCの対象取得を実行し、B作成分が同じ試行でZIP対象に入らないことを確認する。ケース3はC専用の別担当者の完了済み2PDFが対象。")
+    plan["commands"].extend(_command(name, plan) for name in ("import_30min_cust", "generate_all_power_report", "user_power_report"))
+    plan["notes"].append("3コマンドはCronJobで同時起動する。厳密な空振りの再現には対象取得のタイミング制御が必要。DBには対象ケース以外の対象行を置かない。")
+
+
+def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("output/integration")):
+    settings = settings or {}
+    catalog = load_catalog()
+    if suite not in catalog:
+        raise ValueError(f"不明な仕様書: {suite}")
+    if str(case) not in {str(row["number"]) for row in catalog[suite]["cases"]}:
+        raise ValueError(f"{suite}のケース番号が不正です: {case}")
+    number = int(case)
+    batch_at = batch_at or datetime(2026, 12, 10 if suite in ("KT1-3-03", "KT1-3-04") and number == 1 else 16, 2)
+    if not isinstance(batch_at, datetime) or batch_at.tzinfo is not None:
+        raise ValueError("batch-dateはタイムゾーンなしの日時を指定してください")
+    suffix = suite.replace("KT1-", "").replace("-", "")
+    start_id = int(suffix) * 1000 + number * 30
+    marker = f"it_{suite}_{number}"
+    cutoff = settings.get("cut_off_day", 15)
+    offset = settings.get("report_month_offset_before", 3) if batch_at.day < cutoff else settings.get("report_month_offset_after", 2)
+    month = _month(batch_at, -offset)
+    plan = {
+        "suite": suite, "case": number, "source": catalog[suite]["source"],
+        "sheet": catalog[suite]["sheet"],
+        "specification": next(row for row in catalog[suite]["cases"] if row["number"] == number),
+        "marker": marker, "start_id": start_id, "batch_at": batch_at,
+        "batch_date": batch_at.date(), "target_month": month.strftime("%Y-%m"),
+        "file_root": str((Path(output_dir) / f"{suite}_{number}" / "files").resolve()),
+        "identifiers": {}, "rows": {}, "files": [], "commands": [], "manual_actions": [],
+        "notes": ["マスタデータ_r1.xlsxは既存マスタの参照資料として扱い、一括投入・上書きしない。"],
+        "zip_month_settings": {
+            "final_meter_reading_date": cutoff - 1,
+            "offset_month_1": settings.get("report_month_offset_before", 3),
+            "offset_month_2": settings.get("report_month_offset_after", 2),
+        },
+        "environment": {
+            "CUT_OFF_DAY": str(cutoff), "REPORT_MONTH_OFFSET_BEFORE": str(settings.get("report_month_offset_before", 3)),
+            "REPORT_MONTH_OFFSET_AFTER": str(settings.get("report_month_offset_after", 2)),
+        },
+    }
+    plan["environment"]["REPORT_OUTPUT_DIR"] = str(Path(plan["file_root"]).parent / "generated_reports")
+    plan["environment"]["USER_POWER_REPORT_FILE_PATH"] = str(Path(plan["file_root"]).parent / "generated_zips")
+    plan["notes"].append("バッチ側のDB接続設定は準備PGとは別。commandsは参考であり自動実行しない。environmentの対象年月設定もバッチ側へ合わせる。")
+    if suite == "KT1-3-03":
+        points = _reports(plan, settings, mode="full" if 5 <= number <= 12 else "empty" if number >= 13 else "standard", count=3 if number >= 13 else 2)
+        if number >= 13:
+            plan["identifiers"].update(zip(("zero_usage", "no_daily_rows", "zero_contract"), points, strict=True))
+            plan["notes"].append("ゼロ電力量・実績なし・契約電力ゼロの3地点を用意する。現行帳票処理は実績なし／契約電力ゼロではエラーになるため、仕様書の正常出力期待と差異がある。")
+        if number == 1:
+            for row in plan["rows"][TABLES["import"]]:
+                row["create_status"] = "1"
+            plan["notes"].append("日付だけでは対象0件にならないため、取込未完了の管理行で対象を除外する。日付範囲はCronJob側でも設定する。")
+        if number == 4:
+            for i, point in enumerate(points):
+                _report_row(plan, point, i, status="5")
+            plan["manual_actions"].append("再実行時に片方の地点だけPDF生成で例外を注入し、状態3/5の混在を確認する。数値不正は状態4となるため使わない。")
+        plan["commands"].append(_command("generate_all_power_report", plan))
+    elif suite == "KT1-3-04":
+        _zip_inputs(plan, settings, active=number != 1)
+        plan["commands"].append(_command("user_power_report", plan))
+        plan["notes"].append("ZIP元は1ページの検証用PDF。帳票内容の検証はKT1-3-03で行う。省サポ加入・未加入の2ファイルを同じ担当者に配置する。")
+        if number == 1:
+            plan["notes"].append("現行ZIP対象SQLは日付だけで除外しないため、ZIP化済フラグで対象0件にする。日付範囲はCronJob側でも設定する。")
+    elif suite == "KT1-3-05":
+        _handover(plan, settings)
+    elif suite == "KT1-3-06":
+        _retention(plan)
+    elif suite == "KT1-4-01":
+        _parallel(plan, settings)
+    elif number <= 6:
+        _link(plan, settings)
+    else:
+        _zip_inputs(plan, {**settings, "org_id": settings.get("rep_org_id", "REPITM"),
+                           "org_name": settings.get("rep_org_name", "アイティーエムエナジーソリューション株式会社")})
+        plan["commands"].append(_command("user_power_report", plan))
+        plan["manual_actions"].append("先にZIP作成バッチを実行し、その生成結果を画面で検索・ダウンロードする。ログインは既存のEP管理者（ケース7）またはREP管理者（ケース8）を使う。")
+        plan["notes"].append("REPは設定JSONのrep_org_id/rep_org_nameで指定する（既定REPITM）。受領マスタには有効なREPが6社あり、仕様書のREP5社という期待と異なる。プルダウンは実環境の組織マスタで確認する。")
+    if suite in ("KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 3:
+        points = {
+            "KT1-3-03": "RegisterUnregisteredReportTargetJob.executeのDB更新中",
+            "KT1-3-04": "CreateZipFileServiceのDB更新前（ファイル作成前に停止させる）",
+            "KT1-3-05": "引継処理の最初のDBトランザクション中",
+            "KT1-3-06": "先頭の削除が確定した後の後続テーブル処理中",
+        }
+        plan["manual_actions"].append(f"例外注入: {points[suite]}にテスト環境のデバッガ等でExceptionを発生させる。準備PGはアプリのコード・DB制約を変更しない。")
+    if suite in ("KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 4:
+        plan["manual_actions"].append("この計画は初期準備用。異常終了を一度発生させて結果を保存し、再投入・resetをせず同じ実行日で再実行する。")
+    return plan
+
+
+def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
+    """呼出元のトランザクションで投入する。既存キーの他者データは変更しない。"""
+    metadata = MetaData()
+    tables = {name: Table(name, metadata, schema=settings.get("schema", "db_corp"),
+                          autoload_with=connection) for name, rows in plan["rows"].items() if rows}
+    prepared = []
+    for name, table in tables.items():
+        defaults = settings.get("seed_defaults", {}).get(name, {})
+        for values in plan["rows"][name]:
+            row = prepare_row(table, {**defaults, **values})
+            keys = list(table.primary_key.columns)
+            # 自動採番のZIP管理IDは組織・担当者・対象月・ファイル名で所有行を限定する。
+            if name == TABLES["zip"]:
+                key_names = ("org_id", "sales_user_name", "target_year_month", "file_name")
+            else:
+                key_names = tuple(c.name for c in keys)
+            actual = {c.name.lower(): c.name for c in table.c}
+            if not key_names or any(actual.get(k.lower()) not in row for k in key_names):
+                raise ValueError(f"{name}の識別キーが投入行にありません")
+            condition = [table.c[actual[k.lower()]] == row[actual[k.lower()]] for k in key_names]
+            old = connection.execute(select(table).where(*condition)).mappings().all()
+            if old and not (reset or cleanup):
+                raise ValueError(f"{name}に既存キーがあります。必要なら--resetを指定してください")
+            if any(r[actual["created_by"]] != plan["marker"] for r in old):
+                raise ValueError(f"{name}に準備PG以外のデータがあります。削除を中止します")
+            prepared.append((table, row, condition))
+    if reset or cleanup:
+        for table, row, condition in reversed(prepared):
+            connection.execute(table.delete().where(*condition))
+    if not cleanup:
+        for table, row, condition in prepared:
+            connection.execute(table.insert(), row)
+    return {name: len(rows) for name, rows in plan["rows"].items()}
+
+
+def execute_plan(engine, plan, settings, *, reset=False, cleanup=False):
+    """DB失敗時は今回作成・置換した入力ファイルも元に戻す。"""
+    backups = {}
+    try:
+        with engine.begin() as connection:
+            for item in plan["files"]:
+                path = Path(item["path"])
+                if path.resolve().parent != Path(plan["file_root"]).resolve():
+                    raise ValueError("入力ファイルがケース用ディレクトリの外です")
+                old = path.read_bytes() if path.exists() else None
+                if old is not None:
+                    if not (reset or cleanup):
+                        raise ValueError(f"入力ファイルが既に存在します: {path}")
+                    if hashlib.sha256(old).hexdigest() != item["sha256"]:
+                        raise ValueError(f"入力ファイルが変更されているため停止します: {path}")
+                backups[path] = old
+            result = apply_plan(connection, plan, settings, reset=reset, cleanup=cleanup)
+            for item in plan["files"]:
+                path = Path(item["path"])
+                if cleanup:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(file_bytes(item))
+        return result
+    except Exception:
+        for path, content in backups.items():
+            if content is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(content)
+        raise
+
+
+def main(suite=None, argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    if suite is None:
+        parser.add_argument("--suite", choices=tuple(load_catalog()), required=True)
+    parser.add_argument("--list", action="store_true", help="ケース一覧を表示")
+    parser.add_argument("--case", type=int, help="Excelのケース番号")
+    parser.add_argument("--db-config", type=Path)
+    parser.add_argument("--batch-date", type=datetime.fromisoformat, help="実行日時。既定2026-12-16T02:00:00、日付範囲外のケース1は12月10日")
+    parser.add_argument("--output-dir", type=Path, default=Path("output/integration"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="DB登録と入力ファイル作成を実行")
+    mode.add_argument("--dry-run", action="store_true", help="計画JSONだけを出力（既定）")
+    repeat = parser.add_mutually_exclusive_group()
+    repeat.add_argument("--reset", action="store_true", help="準備PG自身の既存キーを再投入")
+    repeat.add_argument("--cleanup", action="store_true", help="準備PG自身の既存キーと入力ファイルを削除")
+    args = parser.parse_args(argv)
+    suite = suite or args.suite
+    if args.list:
+        for item in load_catalog()[suite]["cases"]:
+            print(f"{item['number']}: {item['category']} / {item['content']}")
+        return 0
+    if args.case is None:
+        parser.error("--caseが必要です")
+    if (args.reset or args.cleanup) and not args.apply:
+        parser.error("--reset/--cleanupには--applyが必要です")
+    if args.apply and args.db_config is None:
+        parser.error("--applyには--db-configが必要です")
+    settings = json.loads(args.db_config.read_text(encoding="utf-8-sig")) if args.db_config else {}
+    try:
+        plan = build_plan(suite, args.case, batch_at=args.batch_date, settings=settings, output_dir=args.output_dir)
+        folder = Path(plan["file_root"]).parent
+        folder.mkdir(parents=True, exist_ok=True)
+        # DB更新前に計画を保存し、後から何を投入したか確認できるようにする。
+        path = folder / ("cleanup_plan.json" if args.cleanup else "plan.json")
+        path.write_text(json.dumps(plan, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+        if args.apply:
+            url = settings.get("url") or os.getenv(settings.get("url_env", "DATABASE_URL"))
+            if not url:
+                raise ValueError("DB接続先は設定JSONのurl/url_envで指定してください")
+            engine = create_engine(url)
+            try:
+                execute_plan(engine, plan, settings, reset=args.reset, cleanup=args.cleanup)
+            finally:
+                engine.dispose()
+        print(f"{'削除完了' if args.cleanup else '投入完了' if args.apply else '計画作成（DB接続なし）'}: {path}")
+        print(json.dumps({name: len(rows) for name, rows in plan['rows'].items()}, ensure_ascii=False))
+        for note in plan["manual_actions"] + plan["notes"]:
+            print(note)
+        return 0
+    except (ValueError, TypeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
