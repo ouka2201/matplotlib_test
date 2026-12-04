@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
+import { jwtDecode } from "jwt-decode";
 import { useSession } from "~/components/layout/session-provider";
+import type { AuthJwtPayload } from "~/components/layout/session-provider";
 import { API_ENDPOINTS } from "~/constants/api-endpoints";
 import { HANDOVER_TYPE_INDIVIDUAL } from "~/constants/handover";
 import { HANDOVER_MESSAGES } from "~/constants/messages/handover";
@@ -15,7 +17,13 @@ export function useHandoverRegistration() {
   const registerHandover = async (input: HandoverState): Promise<boolean> => {
     if (isSubmitting.current) return false;
     const user = session?.authorityInfo;
-    if (!user?.user_id || !user.org_id) {
+    let userId: string | undefined;
+    try {
+      if (session?.token) userId = jwtDecode<AuthJwtPayload>(session.token).user_id;
+    } catch {
+      // 壊れたトークンはログイン情報不足として扱う。
+    }
+    if (!userId || !user?.org_id) {
       setErrorMessage(HANDOVER_MESSAGES.MISSING_SESSION);
       return false;
     }
@@ -29,7 +37,7 @@ export function useHandoverRegistration() {
       await postData(url, {
         ...input.handover,
         handover_type: input.handover_type,
-        user_id: user.user_id,
+        user_id: userId,
         org_id: user.org_id,
       });
       return true;
