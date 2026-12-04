@@ -37,7 +37,7 @@ class Config:
     SESSION_TIMEOUT = timedelta(hours=SESSION_TIMEOUT_HOURS)
 
     TABLEAU_SERVER_URL = "http://10.191.33.99"  # Tableau Server の URL
-
+    
     TABLEAU_USERNAME = os.getenv("TABLEAU_USERNAME")  # ユーザー名
     TABLEAU_PASSWORD = os.getenv("TABLEAU_PASSWORD")  # パスワード
 
@@ -53,7 +53,7 @@ class Config:
 class ProductionConfig(Config):
     AIRFLOW_URL = "https://data.ts.tdh.tepcube.jp:10020/api/v1"
     FRONTEND_URL = os.getenv("FRONTEND_URL", "https://data.ts.tdh.tepcube.jp:10134")
-
+    
     JWT_COOKIE_SECURE = True
     JWT_COOKIE_SAMESITE = "None"
     JWT_COOKIE_HTTPONLY = True
@@ -97,16 +97,6 @@ class DevelopmentConfig(Config):
     JWT_COOKIE_SAMESITE = "Lax"
     JWT_COOKIE_HTTPONLY = True
 
-    ABS_DIR = os.path.dirname(os.path.abspath(__file__))
-    CONF_DIR = os.path.join(ABS_DIR, "conf")
-
-    # ファイルを指定する場合
-    PRIVATE_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "jwt_private.pem")
-    PUBLIC_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "jwt_public.pem")
-    REVERPROXY_PUBLIC_KEY_PATH = os.path.join(
-        CONF_DIR, "keys", "maint", "nameid_public_key.pem"
-    )
-
     @staticmethod
     def get_db_uri():
         config_path = Path(Config.BASE_DIR) / Constants.DBURL.DB_CONNECTOR_DEV_URL.value
@@ -131,21 +121,18 @@ class DevelopmentConfig(Config):
 class ItConfig(Config):
     # JWT_COOKIE_DOMAIN = "localhost"
     # JWT_COOKIE_SECURE = False
-
+    
     JWT_COOKIE_SECURE = True
     JWT_COOKIE_SAMESITE = "None"
     JWT_COOKIE_HTTPONLY = True
-
+    
     ABS_DIR = os.path.dirname(os.path.abspath(__file__))
     CONF_DIR = os.path.join(ABS_DIR, "conf")
 
     # ファイルを指定する場合
     PRIVATE_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "jwt_private.pem")
     PUBLIC_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "jwt_public.pem")
-    REVERPROXY_PUBLIC_KEY_PATH = os.path.join(
-        CONF_DIR, "keys", "maint", "nameid_public_key.pem"
-    )
-
+    REVERPROXY_PUBLIC_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "nameid_public_key.pem")
     @staticmethod
     def get_db_uri():
         config_path = Path(Config.BASE_DIR) / Constants.DBURL.DB_CONNECTOR_IT_URL.value
@@ -166,7 +153,6 @@ class ItConfig(Config):
     def get_tbl_ds_nm():
         return TBL_DATASOURCE_NAME
 
-
 class maintConfig(Config):
     JWT_COOKIE_SAMESITE = "None"
     JWT_COOKIE_HTTPONLY = True
@@ -183,18 +169,14 @@ class maintConfig(Config):
     # ファイルを指定する場合
     PRIVATE_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "jwt_private.pem")
     PUBLIC_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "jwt_public.pem")
-    REVERPROXY_PUBLIC_KEY_PATH = os.path.join(
-        CONF_DIR, "keys", "maint", "nameid_public_key.pem"
-    )
+    REVERPROXY_PUBLIC_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "nameid_public_key.pem")
 
     # AIRFLOW_URL = "https://data.ts.tdh.tepcube.jp:10030/api/v1"
     FRONTEND_URL = os.getenv("FRONTEND_URL", "https://data.ts.tdh.tepcube.jp:10147")
 
     @staticmethod
     def get_db_uri():
-        config_path = (
-            Path(Config.BASE_DIR) / Constants.DBURL.DB_CONNECTOR_MAINT_URL.value
-        )
+        config_path = Path(Config.BASE_DIR) / Constants.DBURL.DB_CONNECTOR_MAINT_URL.value
         with open(config_path, "r") as f:
             config = json.load(f)["postgre"]
         return (
@@ -248,71 +230,14 @@ class TestingConfig(Config):
         return TBL_DATASOURCE_NAME
 
 
-class LocalTestingConfig(Config):
-    TESTING = True
-
-    SQLALCHEMY_POOL_SIZE = 5
-    SQLALCHEMY_MAX_OVERFLOW = 10
-    SQLALCHEMY_POOL_TIMEOUT = 30
-
-    JWT_COOKIE_SAMESITE = "None"
-    JWT_COOKIE_HTTPONLY = True
-
-    JWT_COOKIE_SECURE = True
-    JWT_COOKIE_SAMESITE = "None"
-    JWT_COOKIE_HTTPONLY = True
-    ABS_DIR = os.path.dirname(os.path.abspath(__file__))
-    CONF_DIR = os.path.join(ABS_DIR, "conf")
-
-    # ファイルを指定する場合
-    PRIVATE_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "jwt_private.pem")
-    PUBLIC_KEY_PATH = os.path.join(CONF_DIR, "keys", "maint", "jwt_public.pem")
-    REVERPROXY_PUBLIC_KEY_PATH = os.path.join(
-        CONF_DIR, "keys", "maint", "nameid_public_key.pem"
-    )
-
-    # AIRFLOW_URL = "https://data.ts.tdh.tepcube.jp:10030/api/v1"
-    FRONTEND_URL = os.getenv("FRONTEND_URL", "https://data.ts.tdh.tepcube.jp:10147")
-
-    @staticmethod
-    def get_db_uri():
-        test_db_url = os.getenv("TEST_DATABASE_URL")
-        if test_db_url:
-            return test_db_url
-
-        config_path = (
-            Path(Config.BASE_DIR) / Constants.DBURL.DB_CONNECTOR_LOCAL_URL.value
-        )
-        with open(config_path, "r") as f:
-            config = json.load(f)["postgre"]
-
-        return (
-            f"postgresql://"
-            f"{config['user']}:{config['password']}"
-            f"@{config['host']}:{config['port']}"
-            f"/{config['database']}"  # テスト用のDB名にする
-        )
-
-    @staticmethod
-    def get_tbl_wb_nm():
-        return TBL_WORKBOOK_NAME
-
-    @staticmethod
-    def get_tbl_ds_nm():
-        return TBL_DATASOURCE_NAME
-
-
 def get_config():
     if os.getenv("FLASK_ENV") == "production":
         return ProductionConfig
-    elif (
-        os.getenv("FLASK_ENV") == "staging"
-        or os.getenv("FLASK_ENV") == "it"
-        or os.getenv("FLASK_ENV") == "maint"
-    ):
+    elif os.getenv("FLASK_ENV") == "staging" \
+        or os.getenv("FLASK_ENV") == "it" \
+        or os.getenv("FLASK_ENV") == "maint":
         return StagingConfig
     elif os.getenv("FLASK_ENV") == "testing":
         return TestingConfig
     else:
-        print("DevelopmentConfig")
-        return LocalTestingConfig
+        return DevelopmentConfig

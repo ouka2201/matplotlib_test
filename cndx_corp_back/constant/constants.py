@@ -27,7 +27,6 @@ class DBURL(Enum):
     DB_CONNECTOR_PROD_URL = "conf/postgre_config_for_prod.json"
     DB_CONNECTOR_TEST_URL = "conf/postgre_config_for_test.json"
     DB_CONNECTOR_DEV_URL = "conf/postgre_config_for_dev.json"
-    DB_CONNECTOR_LOCAL_URL = "conf/postgre_config_for_local.json"
 
 
 class RunMode(Enum):
@@ -62,6 +61,17 @@ class MstTable(Enum):
     USER = "DB_CORP.M_USER"
     # PREFECTURE = "DB_CORP.M_PREFECTURE"
     MCODE = "DB_CORP.M_CORP_CODE_INFO"
+
+
+class OrgTypeCode(Enum):
+    """組織種別コード"""
+
+    EP = "01"
+    CHIGIN_HEAD = "02"
+    CHIGIN_BRANCH = "03"
+    REP = "04"
+    TCS = "05"
+    KASHIKA = "06"
 
 
 MST_LIST: dict[str, list[str]] = {
