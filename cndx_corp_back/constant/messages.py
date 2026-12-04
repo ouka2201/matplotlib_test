@@ -57,6 +57,13 @@ MESSAGES = {
     "FAILURE": "{field}に失敗しました。",
     "NON_EXISTENCE": "{field}が存在しません。",
     "MASTER_DATA_NOT_FOUND": "建物マスタに未登録の建物IDが含まれています。(対象ID: {id})",
-    "BUILDING_INFO_NOT_EXSIT":"対象拠点情報は見つりませんでした。",
-    "TABLEAU_REPORT_PRINT_CONFLICT":"他のユーザーがレポートを印刷中です。しばらくしてから再度お試しください。"
+    "BUILDING_INFO_NOT_EXSIT": "対象拠点情報は見つりませんでした。",
+    "TABLEAU_REPORT_PRINT_CONFLICT": "他のユーザーがレポートを印刷中です。しばらくしてから再度お試しください。",
+    "LMMRCRE0101": "組織IDが不正です。",
+    "LMMRCRE0102": "組織種別コードが不正です。",
+    "LMMRCRE0103": "顧客所有者が不正です。",
+    "LMMRCRE0104": "担当組織が不正です。",
+    "LMMRCRE0105": "ファイルIDが不正です。",
+    "LMMRCRE0106": "最新対象年月が不正です。",
+    "LMMRCRE0107": "作成対象年月が不正です。",
 }

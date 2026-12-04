@@ -18,14 +18,15 @@ RUN apt-get update \
 
 # ---------- Java & Hadoop セットアップ（めったに変わらない部分） ----------
 # OpenJDK 11
-ENV JAVA_VERSION=11.0.20
+ENV JAVA_VERSION=11.0.33.1
+ENV JAVA_BUILD=1
 ENV JAVA_HOME=/opt/jdk
 ENV PATH="$JAVA_HOME/bin:$PATH"
 
-RUN wget https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.20+8/OpenJDK11U-jdk_x64_linux_hotspot_${JAVA_VERSION}_8.tar.gz -P /tmp/ \
-    && tar -xvzf /tmp/OpenJDK11U-jdk_x64_linux_hotspot_${JAVA_VERSION}_8.tar.gz -C /opt/ \
-    && rm /tmp/OpenJDK11U-jdk_x64_linux_hotspot_${JAVA_VERSION}_8.tar.gz \
-    && ln -s /opt/jdk-${JAVA_VERSION}+8 $JAVA_HOME
+RUN wget https://github.com/adoptium/temurin11-binaries/releases/download/jdk-${JAVA_VERSION}%2B${JAVA_BUILD}/OpenJDK11U-jdk_x64_linux_hotspot_${JAVA_VERSION}_${JAVA_BUILD}.tar.gz -P /tmp/ \
+    && tar -xvzf /tmp/OpenJDK11U-jdk_x64_linux_hotspot_${JAVA_VERSION}_${JAVA_BUILD}.tar.gz -C /opt/ \
+    && rm /tmp/OpenJDK11U-jdk_x64_linux_hotspot_${JAVA_VERSION}_${JAVA_BUILD}.tar.gz \
+    && ln -s /opt/jdk-${JAVA_VERSION}+${JAVA_BUILD} $JAVA_HOME
 
 # Hadoop
 ENV HADOOP_VERSION=3.3.5

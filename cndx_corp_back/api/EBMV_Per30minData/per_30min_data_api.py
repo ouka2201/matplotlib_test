@@ -31,10 +31,13 @@ class Per30minDataApi(MethodView):
             building_id = dict_request_data.get("building_id", "")
             org_id = dict_request_data.get("org_id", "")
             errors = []
-            if not isinstance(corp_number, str) or not re.fullmatch(r"[0-9]{13}", corp_number.strip()):
+            if not isinstance(corp_number, str) or not re.fullmatch(
+                r"[0-9]{13}", corp_number.strip()
+            ):
                 errors.append("corp_number")
             if not isinstance(agreement_category, str) or (
-                agreement_category and not re.fullmatch(r"[0-9]{2}", agreement_category.strip())
+                agreement_category
+                and not re.fullmatch(r"[0-9]{2}", agreement_category.strip())
             ):
                 errors.append("agreement_category")
             if not isinstance(building_id, str) or len(building_id.strip()) > 113:

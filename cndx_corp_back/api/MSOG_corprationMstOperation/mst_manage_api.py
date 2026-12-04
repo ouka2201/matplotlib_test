@@ -2,18 +2,15 @@ import re
 
 from flask import jsonify
 from flask.views import MethodView
-from flask_jwt_extended import jwt_required
 
 from cndx_corp_back.api.MSOG_corprationMstOperation import mst_manage_bp
 from cndx_corp_back.common.decorators import controller, jwt_user_context_db
 from cndx_corp_back.service.MSOG_corprationMstOperation.corpration_basic_inquiry_service import (
-    CorprationBasicInquiryService,
+    CorprationBasicInquiryService as Inquiry,
 )
 from cndx_corp_back.service.MSOG_corprationMstOperation.corpration_basic_update_service import (
-    CorprationBasicUpdateService,
+    CorprationBasicUpdateService as Update,
 )
-
-# from flask_jwt_extended import jwt_required
 
 
 class MstDataManageApi(MethodView):
@@ -38,14 +35,14 @@ class MstDataManageApi(MethodView):
             r"[0-9]{13}", corporate_number
         ):
             return (
-                jsonify({"message": "入力値が不正です。", "errors": ["corporate_number"]}),
+                jsonify(
+                    {"message": "入力値が不正です。", "errors": ["corporate_number"]}
+                ),
                 400,
             )
 
         dict_request_data["user_id"] = user_context.get("user_id")
-        res = CorprationBasicUpdateService().post_corpration_building_info(
-            request_dict=dict_request_data
-        )
+        res = Update().post_corpration_building_info(request_dict=dict_request_data)
 
         return jsonify({"result": res}), 200
 
@@ -55,7 +52,7 @@ class MstDataManageApi(MethodView):
     @jwt_user_context_db(refresh=False)
     def get(self, dict_request_data, user_context=None, logger=None):
 
-        res = CorprationBasicInquiryService().get_corpration_building_info(
+        res = Inquiry().get_corpration_building_info(
             request_dict=dict_request_data,
             user_id=user_context.get("user_id"),
             user_role=user_context.get("role"),

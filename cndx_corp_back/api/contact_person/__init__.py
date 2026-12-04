@@ -4,7 +4,6 @@ contact_person_bp = Blueprint(
     "contact_person", __name__, url_prefix="/api/contact-person"
 )
 
-# Blueprintへ各エンドポイントを登録するために読み込む。
 from . import (  # noqa: E402,F401 - Blueprint作成後にルートを登録する。
     agreement_user_get_api,
     detail_api,

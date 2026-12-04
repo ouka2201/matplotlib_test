@@ -1,9 +1,9 @@
 {
     "postgre": {
-        "host": "localhost",
+        "host": "10.191.30.56",
         "port": 5432,
-        "database": "postgres",
+        "database": "epdb",
         "user": "postgres",
-        "password": "postgres"
+        "password": "CT6p+J6oCJ"
     }
 }

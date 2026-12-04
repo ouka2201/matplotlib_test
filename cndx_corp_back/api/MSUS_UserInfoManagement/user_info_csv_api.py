@@ -52,7 +52,7 @@ class UserInfoCsvApi(MethodView):
             response.headers["Content-Disposition"] = (
                 f'attachment; filename="{filename}"'
             )
-            response.headers["Content-Type"] = "text/csv; charset=Shift_JIS"
+            response.headers["Content-Type"] = "text/csv; charset=UTF-8"
 
             logger.info(f"{os.path.basename(__file__)}処理終了。")
 
