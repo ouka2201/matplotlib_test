@@ -25,6 +25,7 @@ from ..prepare_sales_user_handover_cases import (
 )
 
 CATALOG = Path(__file__).with_name("cases.json")
+DEFAULT_SETTINGS = json.loads(Path(__file__).with_name("database.example.json").read_text(encoding="utf-8"))
 TABLES = {
     "import": "t_30min_import_mng",
     "customer": "t_arve_customer_info",
@@ -185,8 +186,8 @@ def _handover(plan, settings):
     for unit, offset in cases:
         source = handover_plan(str(unit), start_id=plan["start_id"] + offset,
                                identifiers=settings.get("identifiers"),
-                               agreement_category=settings.get("agreement_category", "01"),
-                               energy_code=settings.get("energy_code", "ELECTRICITY"))
+                               agreement_category=settings["agreement_category"],
+                               energy_code=settings["energy_code"])
         plan["identifiers"].update({f"{key}_{offset}": value for key, value in source["identifiers"].items()})
         for key, rows in source["rows"].items():
             for original in rows:
@@ -206,7 +207,7 @@ def _handover(plan, settings):
     plan["notes"].append("引継用ユーザー・組織・同意ルート・エネルギーマスタは既存検証マスタを使用する。必要に応じて設定JSONのidentifiers等を指定する。")
 
 
-def _retention(plan):
+def _retention(plan, settings):
     batch_at = plan["batch_at"]
     for i, expired in enumerate((False,) if plan["case"] == 1 else (False, True)):
         point = _point(plan, i)
@@ -217,8 +218,8 @@ def _retention(plan):
 
         day = months_before(batch_at, 60) - timedelta(days=int(expired))
         name = f"retention_{i}.zip"
-        _add(plan, TABLES["zip"], org_id=f"IT{plan['start_id']}",
-             user_org_name="定期削除テスト", sales_user_name=f"IT担当{plan['start_id']}",
+        _add(plan, TABLES["zip"], org_id=settings["org_id"],
+             user_org_name=settings["org_name"], sales_user_name=f"IT担当{plan['start_id']}",
              target_year_month=two, syousapo_flg=False, create_status="3",
              file_name=name, file_path=_file(plan, name, "zip"), file_created_at=batch_at)
         _add(plan, TABLES["report"], supply_point_number=point, target_year_month=two,
@@ -245,7 +246,7 @@ def _link(plan, settings):
     org = settings.get("org_id", "TEP")
     building = values["building"]
     building.update(corporate_number=corporate, building_id=corporate + "IT01", org_id=org,
-                    agreement_org=org, agreement_category=settings.get("agreement_category", "01"))
+                    agreement_org=org, agreement_category=settings["agreement_category"])
     values["corporate"].update(corporate_number=corporate,
                                company_address_prefecture="13", company_address_city="千代田区（架空）")
     for key in ("corporate", "building", "customer", "management"):
@@ -334,7 +335,8 @@ def _parallel(plan, settings):
 
 
 def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("output/integration")):
-    settings = settings or {}
+    settings = {**DEFAULT_SETTINGS, **(settings or {})}
+    settings["identifiers"] = {**DEFAULT_SETTINGS["identifiers"], **(settings.get("identifiers") or {})}
     catalog = load_catalog()
     if suite not in catalog:
         raise ValueError(f"不明な仕様書: {suite}")
@@ -395,7 +397,7 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     elif suite == "KT1-3-05":
         _handover(plan, settings)
     elif suite == "KT1-3-06":
-        _retention(plan)
+        _retention(plan, settings)
     elif suite == "KT1-4-01":
         _parallel(plan, settings)
     elif number <= 6:

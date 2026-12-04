@@ -26,11 +26,11 @@
 
 `output/integration/KT1-3-03_2/plan.json` に、全投入行、準備ファイル、バッチ起動例、追加操作、注意点を出力する。`--apply` を省略した場合も計画出力だけになる。
 
-DB投入には、設定例をコピーして検証環境の値を設定する。
+DB投入には、設定例をコピーして接続先を設定する。マスタ参照値は `マスタデータ_r1.xlsx` に登録済みの値を既定で使用する。
 
 ```powershell
 Copy-Item cndx_corp_batch/test/integration/database.example.json output/integration_database.json
-# コピー先のorg_id、user_id、identifiersなどを、検証用の既存マスタに合わせて編集する。
+# 実環境のマスタが受領Excelと異なる場合は、コピー先のIDを実環境に合わせる。
 # INTEGRATION_TEST_DATABASE_URLには検証用PostgreSQLの接続URLを設定しておく。
 .\.venv-batch\Scripts\python.exe -m cndx_corp_batch.test.integration.prepare_kt1_3_03 `
   --case 2 --db-config output/integration_database.json --apply
@@ -47,6 +47,20 @@ Copy-Item cndx_corp_batch/test/integration/database.example.json output/integrat
 ```
 
 実行日時の既定は `2026-12-16T02:00:00`。KT1-3-03/04のケース1は日付範囲外の `2026-12-10T02:00:00` とする。`--output-dir` で計画・入力ファイルの親ディレクトリを変更できる。ZIP入力PDFと削除用ZIPのDB内パスは絶対パスになるため、バッチから参照できる場所で準備する。
+
+## マスタに合わせた既定値
+
+設定例と設定省略時の生成処理は、同じ `database.example.json` の値を使う。指定した設定値だけを上書きでき、`identifiers` も未指定のキーには既定値を補う。
+
+| 用途 | 組織ID | ユーザーID | 受領マスタの確認箇所 |
+| --- | --- | --- | --- |
+| EP画面・引継元 | TEP | 10000000 | Sheet1_18の20行目／Sheet1_17の4行目 |
+| REP画面・引継先 | REPITM | 40000029 | Sheet1_18の19行目／Sheet1_17の31行目 |
+| 引継ぎ比較用 | REPSEK | 42000019 | Sheet1_18の18行目／Sheet1_17の6行目 |
+
+上記ユーザーは管理者（`user_role=0`）、利用可能（`user_status=0`）、未削除で、有効期間は2025-12-01～2099-12-31。同意書取得区分はEP・REPの直接受領を示す `02`（Sheet1_7の5行目）、電気のエネルギーコードは `0200010011`（Sheet1_8の46行目）を使う。KT1-3-06の定期削除用ZIP管理行も、既定では既存組織TEPを参照する。
+
+既定ユーザーのパスワード・権限・組織マスタは変更しない。画面テストでは上記の既存アカウントを利用する。旧版で出力済みの `plan.json` やコピー済みのDB設定JSONは自動更新されないため、新しい設定例で計画を再作成する。旧版データを投入済みの場合のcleanupには、投入時と同じ旧設定が必要。
 
 ## 各ケースの準備内容
 
@@ -92,7 +106,7 @@ Copy-Item cndx_corp_batch/test/integration/database.example.json output/integrat
 
 ## マスタ・外部連携・現行実装との差異
 
-- `マスタデータ_r1.xlsx` と結合テスト計画書に従い、既存の検証マスタを使う。ログインユーザー、パスワード、権限、組織、同意ルートなどは作成・上書きしない。引継ぎでは設定JSONの `identifiers` のO1～O3/U1～U3を既存IDに合わせる。画面連携では `org_id`、`user_id` をログイン対象に合わせる。
+- `マスタデータ_r1.xlsx` と結合テスト計画書に従い、既存の検証マスタを使う。ログインユーザー、パスワード、権限、組織、同意ルートなどは作成・上書きしない。既定値は上表の登録済みID。別の検証アカウントを使う場合は設定JSONの `identifiers` のO1～O3/U1～U3、画面用の `org_id`・`user_id` を合わせる。
 - KT1-4-01のケース1で使う外部ARVE・EP/TDV応答は、このPGでは登録できない。計画の供給地点・顧客・契約・日別実績を基に外部検証データを用意する。ケース2～4ではARVE履歴の取得年月を実行月より後にしてARVE再取込を抑止し、管理状態3でEP取込対象も0件にする。隔離した検証DBだけで使用する。
 - 同時実行ケースは、3バッチの対象取得の順序によって結果が変わる。B作成分がCに取り込まれない状態を確認するにはCronJobやデバッガでタイミングを合わせる。起動・時間制御・例外注入は追加手順として計画に記載する。
 - KT1-3-03の13～20について、現行の帳票変換処理は契約電力ゼロと実績行なしで例外になる。準備PGは入力条件を作成するが、仕様書の正常出力期待を満たすようにアプリ本体を変更しない。
@@ -111,6 +125,6 @@ Copy-Item cndx_corp_batch/test/integration/database.example.json output/integrat
   --basetemp=output/pytest_integration -o cache_dir=output/pytest_cache_integration
 ```
 
-元Excelとの全44ケースの対応、テーブル定義書から作ったSQLiteテーブルへの全ケース投入、実際のZIP/取込対象抽出SQL、引継ぎ処理の正常・エラー・予定削除、30分値連携バッチの上書き・再実行、保持期限、PDF/ZIP入力、既存データ保護、DB・ファイル失敗時のロールバックを検証する。
+元Excelとの全44ケースの対応、受領マスタに対する全ケースの組織・ユーザー・同意ルート・エネルギーコードの存在と所属、テーブル定義書から作ったSQLiteテーブルへの全ケース投入、実際のZIP/取込対象抽出SQL、引継ぎ処理の正常・エラー・予定削除、30分値連携バッチの上書き・再実行、保持期限、PDF/ZIP入力、既存データ保護、DB・ファイル失敗時のロールバックを検証する。
 
 PostgreSQLへの接続・投入、実環境のFK制約、外部連携、CronJobの同時起動、ブラウザー操作・実帳票の表示は未確認。
