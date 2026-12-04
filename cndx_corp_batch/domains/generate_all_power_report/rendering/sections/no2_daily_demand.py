@@ -1,12 +1,11 @@
 """バッチ処理内容定義書10／帳票出力項目仕様説明書_No.2：②30分ごとの需要電力の推移。"""
 
 from datetime import timedelta
-from typing import Any
 
 from ..styles import DAILY_BLUE, DAILY_RED
 
 
-def draw_no2(page: Any, series: Any):
+def draw_no2(page, series):
     """No.1で1位になった日の48枠と、ピークの時間帯を描画する。
 
     Args:
@@ -22,7 +21,7 @@ def draw_no2(page: Any, series: Any):
         return
     stamp = day.iloc[0].timestamp
     weekday = "月火水木金土日"[stamp.weekday()]
-    title(2, 133.6, 2, f"30分ごとの需要電力の推移：{stamp:%Y年%m月%d日}({weekday})")
+    title(2, 133.6, 2, f"30分ごとの需要電力の推移：{stamp:%Y年%m月%d日}（{weekday}）")
     text(
         5,
         142,

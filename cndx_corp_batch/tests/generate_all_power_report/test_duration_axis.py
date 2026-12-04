@@ -3,8 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from cndx_corp_batch.domains.generate_all_power_report.rendering.sections \
-    .no6_duration import (
+from cndx_corp_batch.domains.generate_all_power_report.rendering.sections.no6_duration import (
     duration_axis,
 )
 

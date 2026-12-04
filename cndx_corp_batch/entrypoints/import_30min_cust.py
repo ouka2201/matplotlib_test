@@ -5,7 +5,7 @@ from datetime import date
 from cndx_corp_batch.common.config import load_config
 from cndx_corp_batch.common.context import BatchContext
 from cndx_corp_batch.common.logging import setup_logging
-from cndx_corp_batch.domains.import_30min_cust.jobs.import_30min_cust_Job import (
+from cndx_corp_batch.domains.import_30min_cust.jobs.import_30min_cust_job import (
     Import30minCustJob,
 )
 

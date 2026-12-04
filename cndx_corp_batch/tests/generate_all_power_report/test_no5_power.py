@@ -7,16 +7,16 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.colors import to_rgba
 
+from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.first_page import (
+    draw_first_page,
+)
+from cndx_corp_batch.domains.generate_all_power_report.rendering.styles import (
+    format_number,
+)
 from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
     bounds,
     build_context,
 )
-from cndx_corp_batch.domains.generate_all_power_report.rendering.pages \
-    .first_page import (
-    draw_first_page,
-)
-from cndx_corp_batch.domains.generate_all_power_report.rendering \
-    .styles import format_number
 
 
 class No5PowerTests(unittest.TestCase):
@@ -112,17 +112,17 @@ class No5PowerTests(unittest.TestCase):
                 [text.get_text() for text in ax.texts],
                 [
                     "201",
-                    "401",
-                    "301",
-                    "180",
-                    "200",
+                    "401.4",
+                    "300.5",
+                    "180.2",
+                    "200.4",
                     "100",
-                    "141",
-                    "120",
-                    "161",
+                    "140.6",
+                    "120.2",
+                    "160.6",
                     "200",
                     "111",
-                    "202",
+                    "201.6",
                 ],
             )
             line = ax.lines[0]
@@ -161,8 +161,8 @@ class No5PowerTests(unittest.TestCase):
         for value, label in [
             (0.0, "0"),
             (1000.0, "1,000"),
-            (1000.5, "1,001"),
-            (1.25, "1"),
+            (1000.5, "1,000.5"),
+            (1.25, "1.25"),
         ]:
             with self.subTest(value=value):
                 self.assertEqual(format_number(value), label)

@@ -1,8 +1,8 @@
 """電力見える化レポート一括作成バッチの自動テスト。"""
 
+import logging
 from contextlib import contextmanager
 from datetime import date, datetime
-import logging
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -16,14 +16,14 @@ from cndx_corp_batch.domains.generate_all_power_report.jobs import (
 )
 from cndx_corp_batch.domains.generate_all_power_report.services import (
     create_power_report_service as worker_module,
+)
+from cndx_corp_batch.domains.generate_all_power_report.services import (
     report_service as report_service_module,
 )
-from cndx_corp_batch.domains.generate_all_power_report.services \
-    .database_source_service import (
+from cndx_corp_batch.domains.generate_all_power_report.services.database_source_service import (
     NumericConversionError,
 )
-from cndx_corp_batch.domains.generate_all_power_report.services \
-    .query_result_service import (
+from cndx_corp_batch.domains.generate_all_power_report.services.query_result_service import (
     prepare_query_results,
 )
 from cndx_corp_batch.domains.generate_all_power_report.services.report_service import (
@@ -47,9 +47,9 @@ def make_context():
 
 
 def target(
-    point = "0000000000000000000001",
-    company = "C001",
-    syousapo = False,
+    point="0000000000000000000001",
+    company="C001",
+    syousapo=False,
 ):
     return SimpleNamespace(
         supply_point_number=point,
@@ -62,9 +62,7 @@ def target(
     ("run_day", "expected"),
     [(date(2026, 5, 14), "202602"), (date(2026, 5, 15), "202603")],
 )
-def test_batch_date_selects_the_designated_report_month(
-    run_day, expected
-):
+def test_batch_date_selects_the_designated_report_month(run_day, expected):
     job = job_module.GenerateAllPowerReportJob(make_context(), run_day)
     assert job.report_ymd.strftime("%Y%m") == expected
 
@@ -84,7 +82,7 @@ def test_empty_target_does_not_start_worker_pool(monkeypatch, caplog):
 
 
 class _FakeFuture:
-    def __init__(self, row, failed = False):
+    def __init__(self, row, failed=False):
         self.row = row
         self.failed = failed
 
@@ -166,7 +164,7 @@ def test_each_target_is_submitted_once_and_error_does_not_stop_later_targets(
 
 
 class _Result:
-    def __init__(self, customer = None, daily = None):
+    def __init__(self, customer=None, daily=None):
         self.customer = customer
         self.daily = daily
         self.updated = []
@@ -202,8 +200,8 @@ def run_worker(
     monkeypatch,
     tmp_path,
     row,
-    prepare_side_effect = None,
-    render_side_effect = None,
+    prepare_side_effect=None,
+    render_side_effect=None,
 ):
     updated = []
     worker_module._SQL_QUERIES.clear()
@@ -254,20 +252,18 @@ def run_worker(
     return updated, service
 
 
-def test_worker_success_uses_joined_filename_and_status_three(
-    monkeypatch, tmp_path
-):
-    updated, service = run_worker(
-        monkeypatch, tmp_path, target("0001", "C001", True)
-    )
+def test_worker_success_uses_joined_filename_and_status_three(monkeypatch, tmp_path):
+    updated, service = run_worker(monkeypatch, tmp_path, target("0001", "C001", True))
     params = updated[0]
     assert params["file_name"] == "C001_0001_syousapo_202603.pdf"
     assert params["file_path"] == str(Path(tmp_path) / params["file_name"])
     assert params["create_status"] == "3"
     assert params["error_message"] == ""
     service.generate_frame.assert_called_once_with(
-        df="frame", config={"target_month": "202603"},
-        output=Path(tmp_path) / "C001_0001_syousapo_202603.pdf", debug_dir=None
+        df="frame",
+        config={"target_month": "202603"},
+        output=Path(tmp_path) / "C001_0001_syousapo_202603.pdf",
+        debug_dir=None,
     )
 
 
@@ -303,8 +299,7 @@ def test_worker_unexpected_error_sets_error_status_with_100_character_message(
     assert "レポート作成エラー" in caplog.text
 
 
-def test_query_result_conversion_expands_48_half_hour_slots_and_reports_bad_column(
-):
+def test_query_result_conversion_expands_48_half_hour_slots_and_reports_bad_column():
     customer = {
         "customer_name": "企業",
         "address": "住所",
@@ -328,9 +323,7 @@ def test_query_result_conversion_expands_48_half_hour_slots_and_reports_bad_colu
     assert error.value.column == "T01_30T_SYR17"
 
 
-def test_report_service_writes_only_the_requested_pdf(
-    tmp_path, monkeypatch
-):
+def test_report_service_writes_only_the_requested_pdf(tmp_path, monkeypatch):
     service = ReportService.__new__(ReportService)
     service.charts = Mock()
     service.charts.create_all.return_value = {"first_page": "data:image/png;base64,one"}

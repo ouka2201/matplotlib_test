@@ -15,7 +15,7 @@ from cndx_corp_back.entity.m_user_organization_info_entity import MUserOrganizat
 from cndx_corp_back.entity.t_last_login_info import TLastLoginInfo
 
 # CSV出力のエンコーディングとエラーハンドリングを定義
-CSV_ENCODING = "shift_jis"
+CSV_ENCODING = "utf-8-sig"
 CSV_ERRORS = "ignore"
 
 

@@ -932,7 +932,7 @@ class CnReportBackdataCreateLogic:
                 return value
 
         # 出力列すべてに四捨五入処理を適用（除外列はスキップ）
-        round_exclude_columns = {"他社比較業種"}
+        round_exclude_columns = {"他社比較業種", "お客さま番号", "供給地点特定番号"}
         for column_name in merged_df.columns:
             if column_name in round_exclude_columns:
                 continue

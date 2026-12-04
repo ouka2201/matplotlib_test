@@ -7,23 +7,21 @@ from unittest.mock import Mock, patch
 import pytest
 
 from cndx_corp_batch.common.logger import BatchLogger
-from cndx_corp_batch.domains.generate_all_power_report.jobs \
-    .get_power_report_target_job import (
+from cndx_corp_batch.domains.generate_all_power_report.jobs.get_power_report_target_job import (
     GetPowerReportTargetJob,
 )
-from cndx_corp_batch.domains.generate_all_power_report.jobs \
-    .register_unregistered_report_target_job import (
+from cndx_corp_batch.domains.generate_all_power_report.jobs.register_report_target_job import (
     RegisterUnregisteredReportTargetJob,
 )
-from cndx_corp_batch.domains.generate_all_power_report.services \
-    .report_job_source import (
+from cndx_corp_batch.domains.generate_all_power_report.services.report_job_source import (
     customer_column_mapping,
 )
 
 
 def context():
     return SimpleNamespace(
-        batch_id="test", batch_name="electric_vis",
+        batch_id="test",
+        batch_name="electric_vis",
         logger=BatchLogger("test", "electric_vis"),
         config=SimpleNamespace(),
     )
@@ -45,13 +43,13 @@ def test_register_job_executes_insert_sql_once():
     with patch(
         (
             "cndx_corp_batch.domains.generate_all_power_report.jobs."
-            "register_unregistered_report_target_job.get_session"
+            "register_report_target_job.get_session"
         ),
         return_value=db_session(session),
     ), patch(
         (
             "cndx_corp_batch.domains.generate_all_power_report.jobs."
-            "register_unregistered_report_target_job.load_sql_file"
+            "register_report_target_job.load_sql_file"
         ),
         return_value="INSERT_SQL",
     ):
@@ -115,7 +113,12 @@ def test_customer_column_mapping_infers_the_only_name_column():
 
 def test_customer_column_mapping_rejects_missing_or_ambiguous_name_column():
     """名義候補を一意に特定できない場合は設定エラーにする。"""
-    for columns in ([], [SimpleNamespace(name="CMN_DEMANDLOCATIONFULLNAME_A"),
-                        SimpleNamespace(name="CMN_DEMANDLOCATIONFULLNAME_B")]):
+    for columns in (
+        [],
+        [
+            SimpleNamespace(name="CMN_DEMANDLOCATIONFULLNAME_A"),
+            SimpleNamespace(name="CMN_DEMANDLOCATIONFULLNAME_B"),
+        ],
+    ):
         with pytest.raises(ValueError, match="customer_columns.customer_name"):
             customer_column_mapping(SimpleNamespace(c=columns), {})

@@ -19,10 +19,6 @@ class BatchConfig:
     sqlalchemy_pool_timeout: int
 
     # Tableau
-    # api_version: str = "3.21"
-    # tableau_server_url: str
-    # tableau_username: str | None
-    # tableau_password: str | None
     tableau: TableauConfig
 
     report_output_dir: str
@@ -83,12 +79,18 @@ def load_config() -> BatchConfig:
         sqlalchemy_pool_size=int(os.getenv("SQLALCHEMY_POOL_SIZE", 10)),
         sqlalchemy_max_overflow=int(os.getenv("SQLALCHEMY_MAX_OVERFLOW", 20)),
         sqlalchemy_pool_timeout=int(os.getenv("SQLALCHEMY_POOL_TIMEOUT", 30)),
-        tableau=TableauConfig(
-            server_url=os.getenv("TABLEAU_SERVER_URL", "http://10.191.33.99"),
+
+        tableau= TableauConfig(
+            server_url=os.getenv("TABLEAU_SERVER_URL"),
             username=os.getenv("TABLEAU_USERNAME"),
             password=os.getenv("TABLEAU_PASSWORD"),
             site_name=os.getenv("TABLEAU_SITE_NAME", ""),
             api_version=os.getenv("API_VERSION"),
+            cnkarte_token_name=os.getenv("CNKARTE_TOKEN_NAME"),
+            cnkarte_token=os.getenv("CNKARTE_TOKEN"),
+            electric_token_name=os.getenv("ELECTRIC_TOKEN_NAME"),
+            electric_token=os.getenv("ELECTRIC_TOKEN"),
+            tableau_ca_path=os.getenv("TABLEAU_CA_PATH"),
         ),
         report_output_dir=os.getenv("REPORT_OUTPUT_DIR"),
         cut_off_day=int(os.getenv("CUT_OFF_DAY", 15)),

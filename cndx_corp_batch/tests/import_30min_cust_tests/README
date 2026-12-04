@@ -1,0 +1,10 @@
+venvに入ったあとにcndx_batch直上に移動して以下コマンドを実行でPytestを実行
+
+pytest --cov=cndx_corp_batch.domains.import_30min_cust --cov-report=html -vsx --tb=short --disable-warnings --cov-config=cndx_corp_batch\.coveragerc .\cndx_corp_batch\tests\import_30min_cust_tests
+
+実行コマンドイメージ例)
+PS C:\Users\K162238\Desktop\workspace\cndx_corp_batch>./.venv/Scripts/activate
+(.venv) PS C:\Users\K162238\Desktop\workspace\cndx_corp_batch>cd ../
+(.venv) PS C:\Users\K162238\Desktop\workspace\>pytest --cov=cndx_corp_batch.domains.import_30min_cust --cov-report=html -vsx --tb=short --disable-warnings --cov-config=cndx_corp_batch\.coveragerc .\cndx_corp_batch\tests\import_30min_cust_tests
+
+

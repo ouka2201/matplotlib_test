@@ -6,19 +6,18 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from cndx_corp_batch.common.logger import BatchLogger
-from cndx_corp_batch.domains.generate_all_power_report.jobs \
-    .get_power_report_target_job import (
+from cndx_corp_batch.domains.generate_all_power_report.jobs.get_power_report_target_job import (
     GetPowerReportTargetJob,
 )
-from cndx_corp_batch.domains.generate_all_power_report.jobs \
-    .register_unregistered_report_target_job import (
+from cndx_corp_batch.domains.generate_all_power_report.jobs.register_report_target_job import (
     RegisterUnregisteredReportTargetJob,
 )
 
 
 def context():
     return SimpleNamespace(
-        batch_id="test", batch_name="electric_vis",
+        batch_id="test",
+        batch_name="electric_vis",
         logger=BatchLogger("test", "electric_vis"),
         config=SimpleNamespace(),
     )
@@ -37,25 +36,25 @@ def test_register_job_uses_report_month_and_system_user():
     with patch(
         (
             "cndx_corp_batch.domains.generate_all_power_report.jobs."
-            "register_unregistered_report_target_job.get_session"
+            "register_report_target_job.get_session"
         ),
         session_factory(session),
     ), patch(
         (
             "cndx_corp_batch.domains.generate_all_power_report.jobs."
-            "register_unregistered_report_target_job.load_sql_file"
+            "register_report_target_job.load_sql_file"
         ),
         return_value="INSERT SQL",
     ), patch(
         (
             "cndx_corp_batch.domains.generate_all_power_report.jobs."
-            "register_unregistered_report_target_job.get_sysuser"
+            "register_report_target_job.get_sysuser"
         ),
         return_value="test-user",
     ), patch(
         (
             "cndx_corp_batch.domains.generate_all_power_report.jobs."
-            "register_unregistered_report_target_job.get_current_time"
+            "register_report_target_job.get_current_time"
         ),
         return_value=datetime(2026, 5, 15, 1, 2),
     ):

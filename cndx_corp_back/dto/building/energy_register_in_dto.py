@@ -64,6 +64,14 @@ class EnergyInfoSubDto(BaseModel):
         return v
 
 
+class DeletedEnergyInfoSubDto(BaseModel):
+    '''
+     削除するエネルギー情報用dto
+    '''
+    building_id: Optional[str] = Field(default=None, min_length=19, max_length=113)
+    energy_code: Optional[str] = Field(default=None, max_length=20)
+
+
 class UpdatedBuildingInfoSubDto(BaseModel):
     building_id: Optional[str] = Field(default=None,min_length=19, max_length=113)
     building_name: Optional[str] = Field(default=None,max_length=100)
@@ -148,8 +156,9 @@ class BuildingEnergyRegisterInDto(BaseModel):
     end_year_month: str = Field(min_length=6, max_length=6)
     entry_draft_flag: Literal["0", "1"] = Field(max_length=1, default="")
     registration_seq: Optional[int] = None
-    insert_flag:  bool = Field(default=False)
+    insert_flag: bool = Field(default=False)
     updated_building_info: list[UpdatedBuildingInfoSubDto] = Field(default_factory=list)
+    deleted_energy_info: list[DeletedEnergyInfoSubDto] = Field(default_factory=list)
 
     @field_validator("entry_draft_flag", mode="before")
     @classmethod

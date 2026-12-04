@@ -69,7 +69,9 @@ class ElectricityVisFlgSnapshotRepository:
         )
         return result
 
-    def hard_delete_by_creation_id(self, creation_id: str) -> int:
+    def hard_delete_by_creation_id(
+            self,
+            creation_ids: Iterable[str],) -> int:
         """
         物理削除
         Returns:
@@ -78,7 +80,7 @@ class ElectricityVisFlgSnapshotRepository:
         result = (
             self.session.query(TElectricityVisFlgSnapshot)
             .filter(
-                TElectricityVisFlgSnapshot.creation_id == creation_id,
+                TElectricityVisFlgSnapshot.creation_id.in_(creation_ids)
             )
             .delete(
                 synchronize_session=False,

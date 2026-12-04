@@ -1,16 +1,11 @@
 import os
+from datetime import datetime
 
 from cndx_corp_batch.common.config import load_config
 from cndx_corp_batch.common.context import BatchContext
 from cndx_corp_batch.common.logging import setup_logging
 from cndx_corp_batch.domains.generate_all_power_report.jobs.generate_all_power_report_job import (
     GenerateAllPowerReportJob,
-)
-from cndx_corp_batch.domains.generate_all_power_report.rendering.sections.no0_contract import (
-    draw_no0,
-)
-from cndx_corp_batch.domains.generate_all_power_report.services.chart_service import (
-    ChartService,
 )
 
 
@@ -24,7 +19,14 @@ def setup_local_env():
     os.environ.setdefault("FLASK_ENV", "local")
     os.environ.setdefault("TZ", "Asia/Tokyo")
 
-    # DATABASE_URL、TABLEAU_USERNAME、TABLEAU_PASSWORDは実行環境から受け取る。
+    # --- DB ---
+    os.environ["DATABASE_URL"] = (
+        "postgresql://postgres:postgres@localhost:5432/postgres"
+    )
+    # os.environ.setdefault(
+    #     "DATABASE_URL",
+    #     "postgresql+psycopg2://postgres:EYr^3NmPBq@postgresql.cndx-corp-maint.svc.cluster.local:5432/epdb"
+    # )
 
     os.environ.setdefault("SQLALCHEMY_POOL_SIZE", "5")
     os.environ.setdefault("SQLALCHEMY_MAX_OVERFLOW", "10")
@@ -32,6 +34,8 @@ def setup_local_env():
 
     # --- Tableau ---
     os.environ.setdefault("TABLEAU_SERVER_URL", "http://10.191.33.99")
+    os.environ.setdefault("TABLEAU_USERNAME", "X0148401")
+    os.environ.setdefault("TABLEAU_PASSWORD", "imai1120")
     os.environ.setdefault("TABLEAU_SITE_NAME", "")
     os.environ.setdefault("API_VERSION", "3.21")
     os.environ.setdefault(
@@ -46,11 +50,15 @@ def setup_local_env():
         "electric_power_datasource_step3_col_postgre_maint",
     )
 
+    os.environ.setdefault("HDFS_BASE_PATH", "/tmp/file")
+
     # --- Optional ---
     os.environ.setdefault("HDFS_BASE_PATH", "/tmp/file")
 
     # os.environ.setdefault("DRY_RUN", "true")
     # os.environ.setdefault("BATCH_LOCK_ENABLED", "false")
+
+    os.environ.setdefault("REPORT_OUTPUT_DIR", "C:/STEP4/output")
 
 
 def main():
@@ -65,7 +73,9 @@ def main():
     config = load_config()
     context = BatchContext(config)
 
-    job = GenerateAllPowerReportJob(context)
+    dt = datetime.strptime("2026-11-20", "%Y-%m-%d")
+
+    job = GenerateAllPowerReportJob(context, dt)
     job.run()
 
 

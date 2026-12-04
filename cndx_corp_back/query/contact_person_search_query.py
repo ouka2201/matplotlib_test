@@ -1,8 +1,8 @@
-"""営業担当検索。検索文字列と権限条件はバインド変数で指定する。"""
+"""営業担当検索"""
 
 SELECT_HANDOVER_MANAGERS = """
 SELECT u.email_address, o.org_name AS company_name,
-       u.org_id, u.user_name, u.user_id
+       u.org_id, u.user_name, u.user_id, o.org_type_code
 FROM db_corp.m_user AS u
 INNER JOIN db_corp.m_user_organization_info AS o ON o.org_id = u.org_id
 WHERE u.delete_flg = false AND o.delete_flg = false

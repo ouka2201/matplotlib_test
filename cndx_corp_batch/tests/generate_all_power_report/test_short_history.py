@@ -8,28 +8,24 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
-    validate_data,
-    build_context,
-)
-from cndx_corp_batch.domains.generate_all_power_report.services \
-    .database_source_service import (
-    expand_daily_rows,
-    POINT,
-    DATE,
-    SLOTS,
-)
-from cndx_corp_batch.domains.generate_all_power_report.rendering.pages \
-    .first_page import (
+from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.first_page import (
     draw_first_page,
 )
-from cndx_corp_batch.domains.generate_all_power_report.rendering.pages \
-    .second_page import (
+from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.second_page import (
     draw_second_page,
 )
-from cndx_corp_batch.domains.generate_all_power_report.rendering.sections \
-    .no6_duration import (
+from cndx_corp_batch.domains.generate_all_power_report.rendering.sections.no6_duration import (
     duration_axis,
+)
+from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
+    build_context,
+    validate_data,
+)
+from cndx_corp_batch.domains.generate_all_power_report.services.database_source_service import (
+    DATE,
+    POINT,
+    SLOTS,
+    expand_daily_rows,
 )
 
 
@@ -155,7 +151,7 @@ class ShortHistoryTests(unittest.TestCase):
         self.assertEqual(context["actual_period"], "2026/06/10〜2026/06/12")
         self.assertEqual(
             [r["date"] for r in context["daily_top"]],
-            ["2026/06/10(水)", "2026/06/11(木)", "2026/06/12(金)"],
+            ["2026/06/10（水）", "2026/06/11（木）", "2026/06/12（金）"],
         )
         cells = [cell for week in context["weeks"] for cell in week if cell]
         self.assertEqual(sum(cell["kw"] is None for cell in cells), 27)

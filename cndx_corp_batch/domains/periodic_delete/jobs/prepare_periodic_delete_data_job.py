@@ -1,4 +1,4 @@
-"""定期削除バッチの動作確認に使うDBのデータとZIPファイルを作成する。"""
+"""定期削除バッチの実行確認に使うDB行とZIPファイルを作成する。"""
 
 import json
 import uuid
@@ -6,11 +6,22 @@ import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import Boolean, Date, DateTime, Integer, MetaData, Numeric, String, Table, create_engine
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Integer,
+    MetaData,
+    Numeric,
+    String,
+    Table,
+    create_engine,
+)
 
-from cndx_corp_batch.domains.periodic_delete.jobs.periodic_delete_job import months_before
+from cndx_corp_batch.domains.periodic_delete.jobs.periodic_delete_job import (
+    months_before,
+)
 from cndx_corp_batch.jobs.base import BaseJob
-
 
 TABLES = (
     "t_user_power_report_mng_info",
@@ -23,24 +34,33 @@ TABLES = (
 
 
 def _required_values(table, values: dict, batch_at: datetime) -> dict:
-    """テーブル定義を参照し、必須列にテスト用の値を設定する。
+    """テーブル定義にある必須列をテスト用の値で補う。
 
     Args:
         table: DBから取得したテーブル定義。
-        values: 削除条件と主キーに設定する値。
+        values: 削除条件と主キーに使う値。
         batch_at: テストの基準日時。
 
     Returns:
-        登録する列名と値の対応。
+        INSERTに渡す列名と値の対応。
 
     Raises:
         ValueError: 必須列の型に対応する値を作れない場合。
     """
     row = dict(values)
     for column in table.columns:
-        if column.name in row or column.nullable or column.default is not None or column.server_default is not None:
+        if (
+            column.name in row
+            or column.nullable
+            or column.default is not None
+            or column.server_default is not None
+        ):
             continue
-        if column.primary_key and isinstance(column.type, Integer) and column.autoincrement in (True, "auto"):
+        if (
+            column.primary_key
+            and isinstance(column.type, Integer)
+            and column.autoincrement in (True, "auto")
+        ):
             continue
         name = column.name.lower()
         if name == "created_by" or name == "updated_by":
@@ -60,18 +80,22 @@ def _required_values(table, values: dict, batch_at: datetime) -> dict:
         elif isinstance(column.type, String):
             row[column.name] = "0"
         else:
-            raise ValueError(f"必須列のテスト値を作れません: {table.name}.{column.name}")
+            raise ValueError(
+                f"必須列のテスト値を作れません: {table.name}.{column.name}"
+            )
     return row
 
 
-def prepare(engine, output_dir: Path, batch_at: datetime, schema: str | None = "db_corp") -> Path:
-    """削除対象と残す対象をDBに登録し、対応するZIPを作成する。
+def prepare(
+    engine, output_dir: Path, batch_at: datetime, schema: str | None = "db_corp"
+) -> Path:
+    """期限切れと境界値の行をDBに登録し、対応するZIPを作る。
 
     Args:
         engine: テスト用DBへのSQLAlchemyエンジン。
         output_dir: ZIPとマニフェストを格納する親ディレクトリ。
         batch_at: 定期削除バッチに渡す基準日時。
-        schema: テスト対象のスキーマ名。SQLiteの単体テストではNoneを指定する。
+        schema: テスト対象のスキーマ名。SQLiteの単体テストでは省略する。
 
     Returns:
         作成したマニフェストの絶対パス。
@@ -82,7 +106,10 @@ def prepare(engine, output_dir: Path, batch_at: datetime, schema: str | None = "
     if batch_at.tzinfo is not None:
         raise ValueError("--batch-date にはタイムゾーンを含めないでください")
     metadata = MetaData()
-    tables = {name: Table(name, metadata, autoload_with=engine, schema=schema) for name in TABLES}
+    tables = {
+        name: Table(name, metadata, autoload_with=engine, schema=schema)
+        for name in TABLES
+    }
     run_id = uuid.uuid4().hex[:12]
     folder = output_dir.resolve() / f"periodic_delete_{run_id}"
     folder.mkdir(parents=True, exist_ok=False)
@@ -106,25 +133,34 @@ def prepare(engine, output_dir: Path, batch_at: datetime, schema: str | None = "
                 month_2 = old_month_2 if expired else two_years.strftime("%Y%m")
                 month_5 = old_month_5 if expired else five_years.strftime("%Y%m")
                 month_6 = old_month_6 if expired else six_months.strftime("%Y%m")
-                day_5 = (five_years - timedelta(days=1) if expired else five_years).strftime("%Y%m%d")
+                day_5 = (
+                    five_years - timedelta(days=1) if expired else five_years
+                ).strftime("%Y%m%d")
                 hour_24 = cutoff_24h - timedelta(seconds=1) if expired else cutoff_24h
                 values_by_table = {
                     "t_user_power_report_mng_info": {
-                        "file_name": zip_user.name, "file_path": str(zip_user),
-                        "target_year_month": month_2, "org_id": f"PD{run_id[:8]}",
+                        "file_name": zip_user.name,
+                        "file_path": str(zip_user),
+                        "target_year_month": month_2,
+                        "org_id": f"PD{run_id[:8]}",
                     },
                     "t_power_report_mng_info": {
-                        "supply_point_number": point, "target_year_month": month_2,
+                        "supply_point_number": point,
+                        "target_year_month": month_2,
                     },
                     "t_ep_electricity_data_30min": {
-                        "t01_kyo_ctn_tok_no": point, "t01_get_ymd": day_5,
+                        "t01_kyo_ctn_tok_no": point,
+                        "t01_get_ymd": day_5,
                     },
                     "t_30min_import_mng": {
-                        "supply_point_number": point, "target_year_month": month_5,
+                        "supply_point_number": point,
+                        "target_year_month": month_5,
                     },
                     "t_co2_summary_report_mng_info": {
-                        "creation_id": f"PD{run_id}{status[0]}", "org_id": f"PD{run_id[:8]}",
-                        "file_name": zip_co2.name, "file_path": str(zip_co2),
+                        "creation_id": f"PD{run_id}{status[0]}",
+                        "org_id": f"PD{run_id[:8]}",
+                        "file_name": zip_co2.name,
+                        "file_path": str(zip_co2),
                         "file_created_at": hour_24,
                     },
                     "t_historical_arve_customer_info": {
@@ -136,23 +172,58 @@ def prepare(engine, output_dir: Path, batch_at: datetime, schema: str | None = "
                     table = tables[name]
                     unknown = set(values) - set(table.columns.keys())
                     if unknown:
-                        raise ValueError(f"{name} に列がありません: {', '.join(sorted(unknown))}")
+                        raise ValueError(
+                            f"{name} に列がありません: {', '.join(sorted(unknown))}"
+                        )
                     row = _required_values(table, values, batch_at)
                     result = connection.execute(table.insert().values(**row))
-                    key = {col.name: row[col.name] if col.name in row else result.inserted_primary_key[index]
-                           for index, col in enumerate(table.primary_key.columns)}
-                    cases.append({"table": name, "status": status, "key": key, "cutoff_value": values.get(
-                            "target_year_month", values.get("t01_get_ymd", values.get(
-                                "file_created_at", values.get("acquisition_year_month"))))})
+                    key = {
+                        col.name: (
+                            row[col.name]
+                            if col.name in row
+                            else result.inserted_primary_key[index]
+                        )
+                        for index, col in enumerate(table.primary_key.columns)
+                    }
+                    cases.append(
+                        {
+                            "table": name,
+                            "status": status,
+                            "key": key,
+                            "cutoff_value": values.get(
+                                "target_year_month",
+                                values.get(
+                                    "t01_get_ymd",
+                                    values.get(
+                                        "file_created_at",
+                                        values.get("acquisition_year_month"),
+                                    ),
+                                ),
+                            ),
+                        }
+                    )
                 for path in (zip_user, zip_co2):
                     created_files.append(path)
-                    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-                        archive.writestr("test.txt", f"periodic delete test: {status}\n")
+                    with zipfile.ZipFile(
+                        path, "w", compression=zipfile.ZIP_DEFLATED
+                    ) as archive:
+                        archive.writestr(
+                            "test.txt", f"periodic delete test: {status}\n"
+                        )
             manifest = folder / "manifest.json"
-            manifest.write_text(json.dumps({
-                "batch_date": batch_at.isoformat(), "cases": cases,
-                "zip_files": [str(path) for path in created_files],
-            }, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "batch_date": batch_at.isoformat(),
+                        "cases": cases,
+                        "zip_files": [str(path) for path in created_files],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                    default=str,
+                ),
+                encoding="utf-8",
+            )
         return manifest
     except Exception:
         for path in created_files:
@@ -178,7 +249,7 @@ class PreparePeriodicDeleteDataJob(BaseJob):
         self.output_dir = output_dir
 
     def execute(self) -> Path:
-        """DBのデータとZIPを作成し、マニフェストのパスを返す。
+        """DB行とZIPを作成し、マニフェストのパスを返す。
 
         Returns:
             作成したマニフェストの絶対パス。
@@ -186,7 +257,9 @@ class PreparePeriodicDeleteDataJob(BaseJob):
         engine = create_engine(self.context.config.db_url)
         try:
             manifest = prepare(engine, self.output_dir, self.batch_at)
-            self.logger.info("定期削除のテストデータを作成しました。manifest=%s", manifest)
+            self.logger.info(
+                "定期削除のテストデータを作成しました。manifest=%s", manifest
+            )
             return manifest
         finally:
             engine.dispose()

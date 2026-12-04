@@ -1,4 +1,4 @@
-# バッチ共通の日付計算。電力見える化レポートの対象年月は【補足】バッチ年月仕様を参照。
+# app/time.py
 from datetime import date, datetime, time, timedelta
 
 import pytz
@@ -24,14 +24,14 @@ def month_end(d: date):
 
 
 def check_batch_ym(d: date, batch_days: int = 0):
-    """バッチ実行日が対象月の切替日より前かどうかを判定する。
+    """バッチ実行年月日判定
 
     Args:
         d (date): システム日時
-        batch_days (int, optional): 対象月を切り替える日。電力見える化の既定設定は15日。
+        batch_days (int, optional): 対象月を切り替える日。指定日当日は含めない。
 
     Returns:
-        bool: 実行日が切替日より前ならTrue。切替日当日以降はFalse。
+        _type_: _description_
     """
     return d.day < batch_days
 
@@ -39,16 +39,16 @@ def check_batch_ym(d: date, batch_days: int = 0):
 def calc_offset_month(
     d: date, batch_days: int = 0, prev_month: int = 0, after_month: int = 0
 ):
-    """データ項目更新仕様説明書No.2：実行日の区分に応じてレポート作成対象年月を求める
+    """バッチ実行年月日判定を行い指定月分ずらした年月を取得する
 
     Args:
         d (date): システム日時
-        batch_days (int, optional): 対象月を切り替える日。既定値は0。
-        prev_month (int, optional): 切替日前に遡る月数。既定値は0。
-        after_month (int, optional): 切替日以降に遡る月数。既定値は0。
+        batch_days (int, optional): 対象月を切り替える日. Defaults to 0.
+        prev_month (int, optional): 切替日前のOFFSET値. Defaults to 0.
+        after_month (int, optional): 切替日以降のOFFSET値. Defaults to 0.
 
     Returns:
-        date: 指定した月数だけ遡った日付
+        date: 指定月分ずらした年月
     """
     if check_batch_ym(d, batch_days):
         return d - relativedelta(months=prev_month)
@@ -57,7 +57,7 @@ def calc_offset_month(
 
 
 def get_current_time():
-    """現在のシステム日時を取得する。
+    """システム日時取得
 
     Returns:
         datetime: システム日時
@@ -71,7 +71,7 @@ def is_batch_executable(
     end_hour: int,
     end_minute: int,
 ) -> bool:
-    """現在時刻にAPIを実行できるかどうかを判定する。
+    """API実行可能時間判定
 
     Args:
         start_hour (int): 実行可能開始時

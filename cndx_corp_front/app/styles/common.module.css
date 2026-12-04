@@ -1,5 +1,0 @@
-
-/* 必須マーク */
-.requiredMark {
-    @apply inline-block p-1 ml-1 text-center bg-red-600 text-white rounded-lg text-xs w-11
-}

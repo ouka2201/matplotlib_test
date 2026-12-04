@@ -1,11 +1,9 @@
 import datetime
 import math
 
-import numpy as np
 import pandas as pd
-import pytz
 from flask import abort, current_app
-from sqlalchemy import and_, func, not_
+from sqlalchemy import and_, not_
 
 import cndx_corp_back.constant.constants as constants
 from cndx_corp_back.common.database_manager import get_scoped_session
@@ -107,8 +105,6 @@ class CorprationBasicUpdateComponent:
                 # 建物情報カラム設定
                 if df_building_id_info.empty:
                     df_building_id_info = pd.DataFrame(columns=df_building_columns)
-
-                # office_info_df["building_id_str"] = office_info_df["building_id"].astype(str)
 
             vis_flg = False
 
@@ -344,7 +340,9 @@ class CorprationBasicUpdateComponent:
 
             # 供給地点特定番号重複件数
             supply_count = sum(
-                1 for b in old_tBuilding if b.supply_point_number == supply_point_number
+                1 for b in old_tBuilding 
+                if bool(supply_point_number)
+                and b.supply_point_number == supply_point_number
             )
 
             if bool(ep_customer_number) and ep_count > 0:
@@ -360,10 +358,6 @@ class CorprationBasicUpdateComponent:
                 )
 
     def get_current_timestamp(self):
-        # タイムゾーンが取得する
-        timezone = pytz.timezone("Asia/Tokyo")
-        # UTC時間が東京時間を変換する
-        # local_time = datetime.datetime.now().replace(tzinfo=pytz.utc).astimezone(timezone)
         local_time = datetime.datetime.now()
         return local_time.strftime("%Y-%m-%d %H:%M:%S")
 
@@ -417,7 +411,7 @@ class CorprationBasicUpdateComponent:
                     "building_address_prefecture"
                 ]
                 building.building_address_city = update_data["building_address_city"]
-                supply_point_number = update_data["supply_point_number"]
+                supply_point_number = update_data["supply_point_number"] if bool(update_data["supply_point_number"]) else None
 
                 ep_office_code = update_data.get("ep_office_code")
                 ep_customer_number = update_data.get("ep_customer_number")
@@ -558,7 +552,7 @@ class CorprationBasicUpdateComponent:
 
             ep_office_code = building.get("ep_office_code")
             ep_customer_number = building.get("ep_customer_number")
-            supply_point_number = building.get("supply_point_number")
+            supply_point_number = building.get("supply_point_number") if bool(building.get("supply_point_number")) else None
 
             if ep_office_code is None or (
                 isinstance(ep_office_code, float) and math.isnan(ep_office_code)

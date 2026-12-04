@@ -22,7 +22,6 @@ def init_db(db_url: str):
 
 
 def close_db():
-    """このプロセスの接続プールを終了する。"""
     global _engine, _Session
     if _engine is not None:
         _engine.dispose()
