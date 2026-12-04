@@ -1,0 +1,19 @@
+{
+  "url_env": "INTEGRATION_TEST_DATABASE_URL",
+  "schema": "db_corp",
+  "org_id": "TEP",
+  "org_name": "東京電力エナジーパートナー株式会社",
+  "rep_org_id": "REPITM",
+  "rep_org_name": "アイティーエムエナジーソリューション株式会社",
+  "user_id": "IT000001",
+  "agreement_category": "01",
+  "energy_code": "ELECTRICITY",
+  "identifiers": {
+    "O1": "既存の引継元組織ID",
+    "O2": "既存の引継先組織ID",
+    "O3": "既存の比較用組織ID",
+    "U1": "IT000001",
+    "U2": "IT000002",
+    "U3": "IT000003"
+  }
+}
