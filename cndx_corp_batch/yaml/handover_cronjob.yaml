@@ -30,13 +30,6 @@ spec:
                   value: Asia/Tokyo
                 - name: BATCH_NAME
                   value: BLMMGMGHANDOVER
-                - name: DATABASE_URL
-                  valueFrom:
-                    secretKeyRef:
-                      name: epdb-secret
-                      key: DATABASE_URL
-                - name: API_VERSION
-                  value: "3.21"
               envFrom:
                 - configMapRef:
                     name: cndx-corp-config
