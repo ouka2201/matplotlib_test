@@ -31,13 +31,6 @@ spec:
                   value: Asia/Tokyo
                 - name: BATCH_NAME
                   value: BLMMRCRREPORTCREATE
-                - name: DATABASE_URL
-                  valueFrom:
-                    secretKeyRef:
-                      name: epdb-secret
-                      key: DATABASE_URL
-                - name: API_VERSION
-                  value: "3.21"
                 - name: CUT_OFF_DAY
                   value: "15"
                 - name: REPORT_MONTH_OFFSET_BEFORE

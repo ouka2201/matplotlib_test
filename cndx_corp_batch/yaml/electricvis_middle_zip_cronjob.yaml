@@ -30,13 +30,6 @@ spec:
                   value: Asia/Tokyo
                 - name: BATCH_NAME
                   value: BLMMRCRZIPCREATE
-                - name: DATABASE_URL
-                  valueFrom:
-                    secretKeyRef:
-                      name: epdb-secret
-                      key: DATABASE_URL
-                - name: API_VERSION
-                  value: "3.21"
                 - name: FINAL_METER_READING_DATE
                   value: "14"
                 - name: OFFSET_MONTH_1
