@@ -100,7 +100,7 @@ class No6DurationTests(unittest.TestCase):
         )
 
     def test_tables_colors_axes_and_midnight_peak_message(self):
-        """表の列構成、50位の独立行、グラフの色、46個の日時、日付またぎの文言を確認する。"""
+        """表の列構成、50位の独立行、グラフの色、45個の日時、日付またぎの文言を確認する。"""
         config, context, series = self.fixture()
         fig = self.draw(config, context, series)
         try:
@@ -117,7 +117,7 @@ class No6DurationTests(unittest.TestCase):
                 [rank50_table[0, i].get_text().get_text() for i in range(4)],
                 ["50", "2025/07/25（金）", "00:00", "201.4"],
             )
-            self.assertEqual(len(fig.axes[1].get_xticklabels()), 46)
+            self.assertEqual(len(fig.axes[1].get_xticklabels()), 45)
             for ax, key in zip(
                 fig.axes[4:7], ("month_count", "weekday_count", "hour_count")
             ):
@@ -134,6 +134,7 @@ class No6DurationTests(unittest.TestCase):
                 )
                 self.assertEqual(ax.get_ylabel(), "発生回数")
             self.assertEqual(fig.axes[4].get_xticklabels()[0].get_text(), "07月")
+            self.assertEqual(fig.axes[5].get_xticklabels()[0].get_text(), "日")
             self.assertEqual(fig.axes[6].get_xticklabels()[0].get_text(), "0")
             texts = [item.get_text() for item in fig.axes[0].texts]
             self.assertIn("ピークは、06月30日23:30〜00:00に発生しています", texts)

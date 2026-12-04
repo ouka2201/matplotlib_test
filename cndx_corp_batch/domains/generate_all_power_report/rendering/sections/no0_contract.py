@@ -14,7 +14,8 @@ def draw_no0(page, config):
     """No.0のタイトル帯と契約情報を、既存のページFigureに描画する。
 
     左上を原点とし、位置と寸法をmm単位で指定する。契約情報の文字幅を
-    実測し、必要に応じて縮小する。Figureの作成・保存はページ側で行う。
+    実測し、必要に応じて縮小する。名義と住所が収まらなければ末尾を省略する。
+    Figureの作成・保存はページ側で行う。
 
     Args:
         page (FirstPageCanvas): 1ページ目の共通描画先。
@@ -22,7 +23,7 @@ def draw_no0(page, config):
             is_sampleがTrueの場合は「架空データ」を表示する。
 
     Raises:
-        ValueError: 契約情報の文字列が長すぎて5.4pt以上で収まらない場合。
+        ValueError: 名義・住所以外の値が5.4pt以上で収まらない場合。
         KeyError: 必須の契約設定がない場合。
     """
     canvas = page.canvas
@@ -99,12 +100,23 @@ def draw_no0(page, config):
     page.fig.canvas.draw()
     renderer = page.fig.canvas.get_renderer()
     available_width = canvas.get_window_extent(renderer).width * 103.97 / WIDTH
-    for text in value_texts:
+    for index, text in enumerate(value_texts):
         width = text.get_window_extent(renderer).width
         if width > available_width:
             size = text.get_fontsize() * available_width / width * 0.98
             if size < 5.4:
-                raise ValueError(
-                    "No.0の契約情報が長すぎます。値を短くするかno0_contract.pyの配置を調整してください"
-                )
-            text.set_fontsize(size)
+                if index >= 2:
+                    raise ValueError("No.0の契約情報が長すぎます")
+                text.set_fontsize(5.4)
+                original = text.get_text()
+                low, high = 0, len(original)
+                while low < high:
+                    middle = (low + high + 1) // 2
+                    text.set_text(original[:middle] + "...")
+                    if text.get_window_extent(renderer).width <= available_width:
+                        low = middle
+                    else:
+                        high = middle - 1
+                text.set_text(original[:low] + "...")
+            else:
+                text.set_fontsize(size)

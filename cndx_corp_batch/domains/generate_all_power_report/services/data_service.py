@@ -128,8 +128,7 @@ def most_common_labels(counts, names):
 def peak_week_bounds(df, peak_timestamp):
     """帳票出力項目仕様説明書_No.7 項番2：ピークを含む週を取得済みの日付範囲に収める。
 
-    原則として、ピーク日を含む日曜から土曜までを対象とする。取得期間の端では
-    7日間を前後へ移し、取得範囲が7日未満なら、取得したすべての日を使用する。
+    ピーク日を含む日曜から土曜までを対象とし、取得期間の端ではその週を切り詰める。
     この関数は範囲だけを求め、欠測枠の補完は行わない。
 
     Args:
@@ -146,19 +145,15 @@ def peak_week_bounds(df, peak_timestamp):
     first = df.timestamp.min().normalize()
     last = df.timestamp.max().normalize()
     peak_day = pd.Timestamp(peak_timestamp).normalize()
-    if (last - first).days + 1 < 7:
-        return first, last + timedelta(days=1)
     sunday = peak_day - timedelta(days=(peak_day.weekday() + 1) % 7)
-    start = max(first, min(sunday, last - timedelta(days=6)))
-    return start, start + timedelta(days=7)
+    return max(first, sunday), min(last + timedelta(days=1), sunday + timedelta(days=7))
 
 
 def build_context(df, config):
     """処理9～16／帳票出力項目仕様説明書_No.1～7：30分需要電力を集計する。
 
     電力量は平均電力×0.5時間でkWhへ換算する。電力値が同じ場合は、
-    日時の早い枠を上位とする。取得期間の端では、ピークを含む7日間が
-    対象期間内に収まるよう週の開始日を調整する。
+    日時の早い枠を上位とする。取得期間の端では、ピークを含む暦週を切り詰める。
 
     Args:
         df (pandas.DataFrame): timestamp（30分枠の開始日時）とkw（平均電力）を持つデータ。
@@ -233,7 +228,9 @@ def build_context(df, config):
         .reindex(months, fill_value=0)
     )
     weekday_count = (
-        top.groupby(top.timestamp.dt.dayofweek).size().reindex(range(7), fill_value=0)
+        top.groupby(top.timestamp.dt.dayofweek)
+        .size()
+        .reindex([6, 0, 1, 2, 3, 4, 5], fill_value=0)
     )
     hour_count = (
         top.groupby(top.timestamp.dt.hour).size().reindex(range(24), fill_value=0)
