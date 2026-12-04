@@ -54,11 +54,12 @@ class DataTests(unittest.TestCase):
             series["monthly"].loc[pd.Period("2026-06"), "kwh"], 100 * 24 * 30
         )
         self.assertEqual(len(series["day"]), 48)
-        self.assertEqual(len(series["week"]), 336)
+        self.assertEqual(len(series["week"]), 240)
         self.assertEqual(len(series["top"]), 50)
         self.assertEqual(series["top"].timestamp.iloc[0], self.df.timestamp.iloc[0])
         for key in ["month_count", "weekday_count", "hour_count"]:
             self.assertEqual(series[key].sum(), 50)
+        self.assertEqual(series["weekday_count"].index.tolist(), [6, 0, 1, 2, 3, 4, 5])
         self.assertEqual(context["count"], 17520)
 
     def test_leap_year(self):
@@ -110,7 +111,7 @@ class DataTests(unittest.TestCase):
         """期間末尾にピークがあっても対象週が期間内に収まることを確認する。"""
         self.df.loc[self.df.index[-1], "kw"] = 200
         context, series = build_context(self.df, self.config)
-        self.assertEqual(len(series["week"]), 336)
+        self.assertEqual(len(series["week"]), 144)
         self.assertEqual(series["week"].timestamp.iloc[-1], self.df.timestamp.iloc[-1])
         self.assertEqual(context["peak_time"], "23:30〜00:00")
 

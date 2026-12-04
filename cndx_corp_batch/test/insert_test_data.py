@@ -368,7 +368,7 @@ def make_daily_rows(point, serial, start, end, options, settings):
         yield row
 
 
-def seed_database(settings, options):
+def seed_database(settings, options, *, customer_values=None, daily_rows_factory=None):
     """4テーブルへ整合した架空データを1トランザクションで登録する。
 
     一度に保持する実績は供給地点1件のINSERTチャンクだけ。skip指定では
@@ -379,6 +379,8 @@ def seed_database(settings, options):
         settings (dict): 通常のDB設定、取込管理のテーブル名、
             seed_record_type_ids、追加必須列のseed_defaults。
         options (SeedOptions): 登録する件数・期間・値・既存行の扱い。
+        customer_values (callable | None): 契約ごとの顧客列を変更する関数。
+        daily_rows_factory (callable | None): 契約ごとの日別実績を生成する関数。
 
     Returns:
         dict: 対象期間、件数、各テーブルのinserted・skipped件数。
@@ -585,6 +587,10 @@ def seed_database(settings, options):
                         int(options.contract_kw)
                     )
                 customer_core.update(filters)
+                if customer_values is not None:
+                    customer_core.update(
+                        customer_values(serial, point, start, end, mapping)
+                    )
                 insert_one("customer", customer_core, {customer_point: point})
                 insert_one(
                     "contract",
@@ -603,7 +609,7 @@ def seed_database(settings, options):
                     ).scalars()
                 )
                 chunk = []
-                for core in make_daily_rows(
+                for core in (daily_rows_factory or make_daily_rows)(
                     point, serial, start, end, options, settings
                 ):
                     row = prepare("daily", core)

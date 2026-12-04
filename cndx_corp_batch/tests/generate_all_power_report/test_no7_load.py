@@ -53,9 +53,9 @@ class No7LoadTests(unittest.TestCase):
         """日曜始まりを基本に、開始端・終了端・7日未満の場合の範囲を確認する。"""
         cases = [
             ("2025-07-01", "2026-06-30", "2025-07-16", "2025-07-13", "2025-07-20"),
-            ("2025-07-01", "2026-06-30", "2025-07-02", "2025-07-01", "2025-07-08"),
-            ("2025-07-01", "2026-06-30", "2026-06-30", "2026-06-24", "2026-07-01"),
-            ("2025-07-01", "2025-07-07", "2025-07-04", "2025-07-01", "2025-07-08"),
+            ("2025-07-01", "2026-06-30", "2025-07-02", "2025-07-01", "2025-07-06"),
+            ("2025-07-01", "2026-06-30", "2026-06-30", "2026-06-28", "2026-07-01"),
+            ("2025-07-01", "2025-07-07", "2025-07-04", "2025-07-01", "2025-07-06"),
             ("2025-07-01", "2025-07-03", "2025-07-02", "2025-07-01", "2025-07-04"),
         ]
         for first, last, peak, expected_start, expected_end in cases:
@@ -92,7 +92,7 @@ class No7LoadTests(unittest.TestCase):
         self.assertEqual(peak_row["kw"], 201.4)
 
     def test_load_colors_dates_table_and_specification_notes(self):
-        """全336枠の色、1位が1件であること、上側に表示する日時、表の端数、注記全文を確認する。"""
+        """全336枠の色、同率1位が2件であること、上側に表示する日時、表の端数、注記全文を確認する。"""
         config, context, series = self.fixture()
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message="Glyph .* missing from font")
@@ -103,12 +103,11 @@ class No7LoadTests(unittest.TestCase):
             self.assertEqual(
                 [bar.get_height() for bar in ax.patches], series["week"].kw.tolist()
             )
-            peak = pd.Timestamp("2026-06-19 23:30")
             for bar, timestamp in zip(ax.patches, series["week"].timestamp):
                 # 全枠を確認し、07:30/08:00、11:30/12:00、12:30/13:00、17:30/18:00も対象にする。
                 expected = (
                     "#e15759"
-                    if timestamp == peak
+                    if timestamp in pd.to_datetime(["2026-06-19 23:30", "2026-06-20 23:30"])
                     else (
                         "#f28e2b"
                         if 8 <= timestamp.hour < 12 or 13 <= timestamp.hour < 18
@@ -117,7 +116,7 @@ class No7LoadTests(unittest.TestCase):
                 )
                 self.assertEqual(bar.get_facecolor(), to_rgba(expected))
             self.assertEqual(
-                sum(bar.get_facecolor() == to_rgba("#e15759") for bar in ax.patches), 1
+                sum(bar.get_facecolor() == to_rgba("#e15759") for bar in ax.patches), 2
             )
             self.assertEqual(ax.xaxis.get_ticks_position(), "top")
             self.assertEqual(

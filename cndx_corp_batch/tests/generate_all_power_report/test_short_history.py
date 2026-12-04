@@ -214,7 +214,7 @@ class ShortHistoryTests(unittest.TestCase):
         self.assertEqual(len(partial), 96)
 
     def test_duration_axis_small_and_empty_inputs(self):
-        """46件未満では実データをそのまま目盛りに使い、空入力・不正な分割数を拒否する。"""
+        """45件未満では実データをそのまま目盛りに使い、空入力・不正な分割数を拒否する。"""
         frame = self.frame("2026-06-30", "2026-07-01").iloc[:10]
         ordered, ticks, labels = duration_axis(frame)
         self.assertEqual(len(ticks), 10)

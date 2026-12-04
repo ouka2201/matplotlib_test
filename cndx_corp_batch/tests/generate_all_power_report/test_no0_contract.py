@@ -52,10 +52,17 @@ class No0ContractTests(unittest.TestCase):
         self.assertEqual(tuple(self.page.canvas.get_ylim()), (194, 0))
 
     def test_long_contract_value_does_not_close_shared_figure(self):
-        """収まらない値をエラーにし、ページの終了処理は呼び出し側に任せる。"""
+        """長い名義と住所を表示幅で省略し、Figureを閉じない。"""
+        self.config["customer_name"] = "長" * 1300
         self.config["address"] = "W" * 500
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message="Glyph .* missing from font")
-            with self.assertRaisesRegex(ValueError, "契約情報が長すぎます"):
-                draw_no0(self.page, self.config)
+            draw_no0(self.page, self.config)
+        renderer = self.page.fig.canvas.get_renderer()
+        available_width = self.page.canvas.get_window_extent(renderer).width * 103.97 / 281
+        values = [item for item in self.page.canvas.texts if item.get_text().startswith(("長", "W"))]
+        self.assertEqual(len(values), 2)
+        for value in values:
+            self.assertTrue(value.get_text().endswith("..."))
+            self.assertLess(value.get_window_extent(renderer).width, available_width)
         self.assertTrue(plt.fignum_exists(self.page.fig.number))

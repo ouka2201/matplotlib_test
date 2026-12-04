@@ -16,7 +16,7 @@ from ..styles import (
 )
 
 
-def duration_axis(df, segments=46):
+def duration_axis(df, segments=45):
     """帳票No.6 項番4：電力降順データを分割し、各区間の中央日時を横軸に表示する。
 
     区間の件数が偶数なら中央2枠のうち左側を選ぶ。日時を
@@ -25,7 +25,7 @@ def duration_axis(df, segments=46):
 
     Args:
         df (pandas.DataFrame): timestamp（30分枠の開始日時）とkw（平均電力）を持つデータ。
-        segments (int): 分割数。正の整数を指定する。既定値は46。
+        segments (int): 分割数。正の整数を指定する。既定値は45。
 
     Returns:
         tuple[pandas.DataFrame, numpy.ndarray, list[str]]: 電力降順・
@@ -42,7 +42,6 @@ def duration_axis(df, segments=46):
     ordered = df.sort_values(["kw", "timestamp"], ascending=[False, True]).reset_index(
         drop=True
     )
-    # 設計書No.6 項番4は45分割。現実装の既定値は46分割（仕様差はこの処理では変更しない）。
     # 区間の件数差は最大1件。
     groups = np.array_split(np.arange(len(ordered)), min(segments, len(ordered)))
     # 日時を平均せず、中央位置にある実データを選ぶ。偶数件なら中央2件の左側。
@@ -191,7 +190,7 @@ def draw_no6(page, s, context):
         if key == "month_count":
             xt = [f"{p.month:02d}月" for p in counts.index]
         elif key == "weekday_count":
-            xt = list("月火水木金土日")
+            xt = list("日月火水木金土")
         else:
             xt = [str(i) for i in range(24)]
         ax.set_xticks(

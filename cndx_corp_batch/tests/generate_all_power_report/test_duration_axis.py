@@ -11,15 +11,15 @@ from cndx_corp_batch.domains.generate_all_power_report.rendering.sections.no6_du
 class DurationAxisTests(unittest.TestCase):
     """デュレーションカーブの並び順と中央日時の選定を確認する。"""
 
-    def test_46_labels_keep_power_timestamp_pairing(self):
-        """46区間の中央日時と電力の対応、および分割件数の均等性を確認する。"""
+    def test_45_labels_keep_power_timestamp_pairing(self):
+        """45区間の中央日時と電力の対応、および分割件数の均等性を確認する。"""
         dates = pd.date_range("2025-07-01", periods=17520, freq="30min")
         # 入力順と電力順が異なる場合も、日時との対応を保つことを確認する。
         df = pd.DataFrame({"timestamp": dates, "kw": np.arange(len(dates))[::-1]})
         ordered, ticks, labels = duration_axis(df)
-        self.assertEqual(len(ticks), 46)
-        self.assertEqual(len(labels), 46)
-        groups = np.array_split(np.arange(len(df)), 46)
+        self.assertEqual(len(ticks), 45)
+        self.assertEqual(len(labels), 45)
+        groups = np.array_split(np.arange(len(df)), 45)
         self.assertLessEqual(max(map(len, groups)) - min(map(len, groups)), 1)
         for group, tick, label in zip(groups, ticks, labels):
             center = group[(len(group) - 1) // 2]

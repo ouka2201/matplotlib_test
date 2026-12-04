@@ -46,15 +46,17 @@ def draw_no7(page, s, context):
     )
     # 通常は7日×48枠。期間を選ぶ処理で7日未満になった場合も実データの件数で描画する。
     ax = axes(12.55, 127.1, 206.8, 48.0, "電力(kW)")
-    # 昼休みの12:00・12:30も青。No.6の1位の日時だけを赤で上書きする。
+    # 昼休みの12:00・12:30も青。同率の最大枠はすべて赤にする。
+    max_kw = week.kw.max()
     colors = [
-        LOAD_ORANGE if 8 <= ts.hour < 12 or 13 <= ts.hour < 18 else TOP_BLUE
-        for ts in week.timestamp
+        TOP_RED
+        if kw == max_kw
+        else LOAD_ORANGE if 8 <= ts.hour < 12 or 13 <= ts.hour < 18 else TOP_BLUE
+        for ts, kw in zip(week.timestamp, week.kw)
     ]
-    colors[week.timestamp.tolist().index(peak)] = TOP_RED
     ax.bar(range(week_frames), week.kw, width=0.9, color=colors)
     ax.set_xlim(-0.5, week_frames - 0.5)
-    ax.set_ylim(0, max(1, week.kw.max()) * 1.08)
+    ax.set_ylim(0, max(1, max_kw) * 1.08)
     xt, xtlabels = [], []
     # 1日48枠を基準に日付の境界線と0・6・12・18時の目盛りを置く。
     for i in range(week_days):
