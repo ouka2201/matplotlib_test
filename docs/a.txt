@@ -1,41 +1,166 @@
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 449, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-  File "/app/cndx_corp_batch/domains/generate_all_power_report/jobs/generate_all_power_report_job.py", line 92, in execute
-    future.result()
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 449, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-  File "/app/cndx_corp_batch/domains/generate_all_power_report/jobs/generate_all_power_report_job.py", line 92, in execute
-    future.result()
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 449, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-  File "/app/cndx_corp_batch/domains/generate_all_power_report/jobs/generate_all_power_report_job.py", line 92, in execute
-    future.result()
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 449, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-  File "/app/cndx_corp_batch/domains/generate_all_power_report/jobs/generate_all_power_report_job.py", line 92, in execute
-    future.result()
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 449, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-  File "/app/cndx_corp_batch/domains/generate_all_power_report/jobs/generate_all_power_report_job.py", line 92, in execute
-    future.result()
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 456, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-concurrent.futures.process.BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.
+2026-12-05 13:49:42,652 INFO ForkProcess-2 0310112000100000003144 レポート作成処理開始...
+2026-12-05 13:49:42,656 ERROR ForkProcess-2 レポート作成エラー 供給地点=0310112000100000003144 対象年月=202609
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/create_power_report_service.py", line 119, in execute
+    frame, config = prepare_query_results(
+                    ^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/query_result_service.py", line 107, in prepare_query_results
+    frame = expand_daily_rows(
+            ^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/database_source_service.py", line 63, in expand_daily_rows
+    date_strings = records[DATE].astype("string")
+                   ~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/frame.py", line 4102, in __getitem__
+    indexer = self.columns.get_loc(key)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/indexes/range.py", line 417, in get_loc
+    raise KeyError(key)
+KeyError: 'T01_GET_YMD'
+2026-12-05 13:49:42,658 ERROR BLMMRCRREPORTCREATE run:fd4faaeb-85c3-4830-922a-a8e02ed2113e job:generate_all_power_report_job generate_all_power_report_job.py:109 execute タスク 3144/5002 エラー: (psycopg2.ProgrammingError) can't adapt type 'ReportCreatedStatus'
+[SQL: UPDATE db_corp.t_power_report_mng_info
+SET
+file_name = %(file_name)s,
+report_created_at = %(report_created_at)s,
+create_status = %(create_status)s,
+file_path = %(file_path)s,
+error_message = %(error_message)s,
+updated_by = %(updated_by)s,
+updated_at = %(updated_at)s
+WHERE supply_point_number = %(supply_point_number)s
+AND target_year_month = %(target_year_month)s
+]
+[parameters: {'file_name': 'None_0310112000100000003144_202609.pdf', 'report_created_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 652980, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'create_status': <ReportCreatedStatus.ERROR: '5'>, 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/power_report/None_0310112000100000003144_202609.pdf', 'error_message': "'T01_GET_YMD'", 'updated_by': 'root', 'updated_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 652980, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'supply_point_number': '0310112000100000003144', 'target_year_month': '202609'}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+2026-12-05 13:49:42,658 INFO ForkProcess-2 0310112000100000003145 レポート作成処理開始...
+2026-12-05 13:49:42,661 ERROR ForkProcess-2 レポート作成エラー 供給地点=0310112000100000003145 対象年月=202609
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/create_power_report_service.py", line 119, in execute
+    frame, config = prepare_query_results(
+                    ^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/query_result_service.py", line 107, in prepare_query_results
+    frame = expand_daily_rows(
+            ^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/database_source_service.py", line 63, in expand_daily_rows
+    date_strings = records[DATE].astype("string")
+                   ~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/frame.py", line 4102, in __getitem__
+    indexer = self.columns.get_loc(key)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/indexes/range.py", line 417, in get_loc
+    raise KeyError(key)
+KeyError: 'T01_GET_YMD'
+2026-12-05 13:49:42,663 ERROR BLMMRCRREPORTCREATE run:fd4faaeb-85c3-4830-922a-a8e02ed2113e job:generate_all_power_report_job generate_all_power_report_job.py:109 execute タスク 3145/5002 エラー: (psycopg2.ProgrammingError) can't adapt type 'ReportCreatedStatus'
+[SQL: UPDATE db_corp.t_power_report_mng_info
+SET
+file_name = %(file_name)s,
+report_created_at = %(report_created_at)s,
+create_status = %(create_status)s,
+file_path = %(file_path)s,
+error_message = %(error_message)s,
+updated_by = %(updated_by)s,
+updated_at = %(updated_at)s
+WHERE supply_point_number = %(supply_point_number)s
+AND target_year_month = %(target_year_month)s
+]
+[parameters: {'file_name': 'None_0310112000100000003145_202609.pdf', 'report_created_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 658009, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'create_status': <ReportCreatedStatus.ERROR: '5'>, 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/power_report/None_0310112000100000003145_202609.pdf', 'error_message': "'T01_GET_YMD'", 'updated_by': 'root', 'updated_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 658009, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'supply_point_number': '0310112000100000003145', 'target_year_month': '202609'}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+2026-12-05 13:49:42,663 INFO ForkProcess-2 0310112000100000003146 レポート作成処理開始...
+2026-12-05 13:49:42,666 ERROR ForkProcess-2 レポート作成エラー 供給地点=0310112000100000003146 対象年月=202609
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/create_power_report_service.py", line 119, in execute
+    frame, config = prepare_query_results(
+                    ^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/query_result_service.py", line 107, in prepare_query_results
+    frame = expand_daily_rows(
+            ^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/database_source_service.py", line 63, in expand_daily_rows
+    date_strings = records[DATE].astype("string")
+                   ~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/frame.py", line 4102, in __getitem__
+    indexer = self.columns.get_loc(key)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/indexes/range.py", line 417, in get_loc
+    raise KeyError(key)
+KeyError: 'T01_GET_YMD'
+2026-12-05 13:49:42,668 ERROR BLMMRCRREPORTCREATE run:fd4faaeb-85c3-4830-922a-a8e02ed2113e job:generate_all_power_report_job generate_all_power_report_job.py:109 execute タスク 3146/5002 エラー: (psycopg2.ProgrammingError) can't adapt type 'ReportCreatedStatus'
+[SQL: UPDATE db_corp.t_power_report_mng_info
+SET
+file_name = %(file_name)s,
+report_created_at = %(report_created_at)s,
+create_status = %(create_status)s,
+file_path = %(file_path)s,
+error_message = %(error_message)s,
+updated_by = %(updated_by)s,
+updated_at = %(updated_at)s
+WHERE supply_point_number = %(supply_point_number)s
+AND target_year_month = %(target_year_month)s
+]
+[parameters: {'file_name': 'None_0310112000100000003146_202609.pdf', 'report_created_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 663111, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'create_status': <ReportCreatedStatus.ERROR: '5'>, 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/power_report/None_0310112000100000003146_202609.pdf', 'error_message': "'T01_GET_YMD'", 'updated_by': 'root', 'updated_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 663111, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'supply_point_number': '0310112000100000003146', 'target_year_month': '202609'}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+2026-12-05 13:49:42,668 INFO ForkProcess-2 0310112000100000003147 レポート作成処理開始...
+2026-12-05 13:49:42,671 ERROR ForkProcess-2 レポート作成エラー 供給地点=0310112000100000003147 対象年月=202609
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/create_power_report_service.py", line 119, in execute
+    frame, config = prepare_query_results(
+                    ^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/query_result_service.py", line 107, in prepare_query_results
+    frame = expand_daily_rows(
+            ^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/database_source_service.py", line 63, in expand_daily_rows
+    date_strings = records[DATE].astype("string")
+                   ~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/frame.py", line 4102, in __getitem__
+    indexer = self.columns.get_loc(key)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/indexes/range.py", line 417, in get_loc
+    raise KeyError(key)
+KeyError: 'T01_GET_YMD'
+2026-12-05 13:49:42,673 ERROR BLMMRCRREPORTCREATE run:fd4faaeb-85c3-4830-922a-a8e02ed2113e job:generate_all_power_report_job generate_all_power_report_job.py:109 execute タスク 3147/5002 エラー: (psycopg2.ProgrammingError) can't adapt type 'ReportCreatedStatus'
+[SQL: UPDATE db_corp.t_power_report_mng_info
+SET
+file_name = %(file_name)s,
+report_created_at = %(report_created_at)s,
+create_status = %(create_status)s,
+file_path = %(file_path)s,
+error_message = %(error_message)s,
+updated_by = %(updated_by)s,
+updated_at = %(updated_at)s
+WHERE supply_point_number = %(supply_point_number)s
+AND target_year_month = %(target_year_month)s
+]
+[parameters: {'file_name': 'None_0310112000100000003147_202609.pdf', 'report_created_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 668272, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'create_status': <ReportCreatedStatus.ERROR: '5'>, 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/power_report/None_0310112000100000003147_202609.pdf', 'error_message': "'T01_GET_YMD'", 'updated_by': 'root', 'updated_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 668272, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'supply_point_number': '0310112000100000003147', 'target_year_month': '202609'}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+2026-12-05 13:49:42,673 INFO ForkProcess-2 0310112000100000003148 レポート作成処理開始...
+2026-12-05 13:49:42,676 ERROR ForkProcess-2 レポート作成エラー 供給地点=0310112000100000003148 対象年月=202609
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/create_power_report_service.py", line 119, in execute
+    frame, config = prepare_query_results(
+                    ^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/query_result_service.py", line 107, in prepare_query_results
+    frame = expand_daily_rows(
+            ^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/generate_all_power_report/services/database_source_service.py", line 63, in expand_daily_rows
+    date_strings = records[DATE].astype("string")
+                   ~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/frame.py", line 4102, in __getitem__
+    indexer = self.columns.get_loc(key)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/pandas/core/indexes/range.py", line 417, in get_loc
+    raise KeyError(key)
+KeyError: 'T01_GET_YMD'
+2026-12-05 13:49:42,678 ERROR BLMMRCRREPORTCREATE run:fd4faaeb-85c3-4830-922a-a8e02ed2113e job:generate_all_power_report_job generate_all_power_report_job.py:109 execute タスク 3148/5002 エラー: (psycopg2.ProgrammingError) can't adapt type 'ReportCreatedStatus'
+[SQL: UPDATE db_corp.t_power_report_mng_info
+SET
+file_name = %(file_name)s,
+report_created_at = %(report_created_at)s,
+create_status = %(create_status)s,
+file_path = %(file_path)s,
+error_message = %(error_message)s,
+updated_by = %(updated_by)s,
+updated_at = %(updated_at)s
+WHERE supply_point_number = %(supply_point_number)s
+AND target_year_month = %(target_year_month)s
+]
+[parameters: {'file_name': 'None_0310112000100000003148_202609.pdf', 'report_created_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 673312, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'create_status': <ReportCreatedStatus.ERROR: '5'>, 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/power_report/None_0310112000100000003148_202609.pdf', 'error_message': "'T01_GET_YMD'", 'updated_by': 'root', 'updated_at': datetime.datetime(2026, 12, 5, 13, 49, 42, 673312, tzinfo=<DstTzInfo 'Asia/Tokyo' JST+9:00:00 STD>), 'supply_point_number': '0310112000100000003148', 'target_year_month': '202609'}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+2026-12-05 13:49:42,678 INFO ForkProcess-2 0310112000100000003149 レポート作成処理開始...
