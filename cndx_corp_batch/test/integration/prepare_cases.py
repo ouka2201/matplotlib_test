@@ -10,7 +10,8 @@ from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO
 from pathlib import Path
 
-from sqlalchemy import MetaData, String, Table, create_engine, select
+from sqlalchemy import MetaData, String, Table, column, create_engine, literal, select, table as sql_table
+from sqlalchemy.dialects import postgresql
 
 from ..insert_link_customer_30min_data import (
     SeedOptions as LinkOptions,
@@ -39,6 +40,7 @@ TABLES = {
     "staff": "m_staff_info",
     "building": "m_building",
     "linked": "t_electricity_data_30min",
+    "co2": "t_co2_summary_report_mng_info",
 }
 SLOTS = tuple(f"t01_30t_syr{i:02}" for i in range(1, 49))
 
@@ -67,6 +69,18 @@ def _add(plan, table, **row):
 
 def _point(plan, index):
     return "999904" + f"{plan['start_id'] + index:016d}"
+
+
+def _recovery_sql(plan, name, keys, changes=None):
+    """準備PGの所有行だけを直すSQLを出力する。自動実行はしない。"""
+    keys = {**keys, "created_by": plan["marker"]}
+    names = dict.fromkeys([*keys, *(changes or {})])
+    target = sql_table(name, *(column(key) for key in names), schema=plan["schema"])
+    statement = target.delete() if changes is None else target.update().values(
+        {key: literal(value) for key, value in changes.items()})
+    statement = statement.where(*(target.c[key] == value for key, value in keys.items()))
+    plan.setdefault("recovery_sql", []).append(str(statement.compile(
+        dialect=postgresql.dialect(paramstyle="named"), compile_kwargs={"literal_binds": True})) + ";")
 
 
 def _pdf_bytes(label):
@@ -186,6 +200,16 @@ def _zip_inputs(plan, settings, active=True, group=0):
     return points
 
 
+def _zip_error(plan):
+    for customer in plan["rows"][TABLES["customer"]]:
+        normal = customer["cmn_user_performanceaccountabilityrep__c"]
+        customer["cmn_user_performanceaccountabilityrep__c"] = "E" * 256
+        _recovery_sql(plan, TABLES["customer"],
+                      {"cmn_supplypointspecificnum__c": customer["cmn_supplypointspecificnum__c"]},
+                      {"cmn_user_performanceaccountabilityrep__c": normal})
+    plan["notes"].append("ARVE実績責任担当者を256文字にする。ARVEには格納できるが、生成するZIP名がファイル名上限を超え、DB更新・元PDF削除の前に異常終了する。recovery.sqlで担当者名を戻し、同じバッチを再実行する。")
+
+
 def _handover(plan, settings):
     number = plan["case"]
     cases = [(19, 0)] if number != 4 else [(19, 0), (38, 10), (19, 20)]
@@ -207,6 +231,17 @@ def _handover(plan, settings):
                 if number == 4 and offset == 20 and key == "staff":
                     continue
                 plan["rows"].setdefault(HANDOVER_TABLES[key], []).append(row)
+    if number == 3:
+        target = plan["rows"][HANDOVER_TABLES["handover"]][0]
+        conflict = {**plan["rows"][HANDOVER_TABLES["A"]][0], "org_id": target["handover_to_org_id"]}
+        plan["rows"][HANDOVER_TABLES["A"]].append(conflict)
+        keys = ("corporate_number", "agreement_category", "org_id", "building_id", "energy_code",
+                "target_year_month", "registration_seq", "supply_menu", "supplier_reg_no")
+        _recovery_sql(plan, HANDOVER_TABLES["A"], {key: conflict[key] for key in keys})
+        _recovery_sql(plan, HANDOVER_TABLES["handover"],
+                      {key: target[key] for key in ("corporate_number", "handover_from_org_id", "handover_from_user_id")},
+                      {"handover_status": "1", "handovered_at": None})
+        plan["notes"].append("引継先組織に主キーが衝突する月別建物エネルギー行を置き、引継UPDATEで主キー重複エラーを発生させる。業務更新はロールバックされるが、現行バッチは別トランザクションで引継状態3を記録するため、仕様書の更新ゼロ件とは差がある。recovery.sqlで衝突行削除・予定状態への復帰後に再実行する。")
     plan["commands"].append(_command("sales_user_handover_batch", plan))
     if number == 4:
         plan["manual_actions"].append("正常・建物マスタ不足によるエラー・引継元担当者なしによる予定削除の3法人を確認する。")
@@ -235,8 +270,24 @@ def _retention(plan, settings):
         _add(plan, TABLES["import"], supply_point_number=point, target_year_month=five,
              create_status="3", linked_date=None)
         _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=point, acquisition_year_month=six)
+    if plan["case"] in (3, 4):
+        creation_id = plan["marker"] + "_delete_error"
+        _add(plan, TABLES["co2"], creation_id=creation_id, org_id=settings["org_id"],
+             user_org_id=settings["org_id"], create_status="3", file_name="invalid_delete_target.txt",
+             file_path=str(Path(plan["file_root"], "invalid_delete_target.txt")) if plan["case"] == 3 else None,
+             file_created_at=batch_at - timedelta(hours=24, seconds=1), file_requested_at=batch_at - timedelta(days=2),
+             from_year_month=plan["target_month"].replace("-", ""), to_year_month=plan["target_month"].replace("-", ""))
+        if plan["case"] == 3:
+            _recovery_sql(plan, TABLES["co2"], {"creation_id": creation_id, "org_id": settings["org_id"]}, {"file_path": None})
+            plan["notes"].append("現行バッチの5番目のCO2管理処理に、ZIPでない拡張子のパスを持つ期限切れ行を置く。先行するZIP・レポート管理・EP30分値・取込管理の削除後にValueErrorとなり、後続ARVE履歴は残る。ファイル自体は作成しない。recovery.sqlでパスをNULLにして再実行する。")
+        else:
+            expired_path = plan["rows"][TABLES["zip"]][1]["file_path"]
+            for key in ("zip", "report", "daily", "import"):
+                plan["rows"][TABLES[key]] = plan["rows"][TABLES[key]][:1]
+            plan["files"] = [item for item in plan["files"] if item["path"] != expired_path]
+            plan["notes"].append("先行4処理の期限切れ行・ZIPを削除済み、CO2パスを修正済み、後続ARVE履歴を未削除とした再実行開始状態を用意する。")
     plan["commands"].append(_command("periodic_delete", plan, timestamp=True))
-    plan["notes"].append("保持期間ちょうどの残存行と、期限超過の削除行を用意する。計画書にないCO2集計レポートは生成しないが、現行バッチでは削除対象になる。")
+    plan["notes"].append("保持期間ちょうどの残存行と、期限超過の削除行を用意する。ケース3・4は途中エラーと再実行を再現するため、現行バッチの処理対象であるCO2管理行も使用する。")
 
 
 def _link(plan, settings):
@@ -288,13 +339,22 @@ def _link(plan, settings):
         building["supply_point_number"] = None
         plan["manual_actions"].append("画面で拠点のお客さま番号を計画JSONのep_customer_numberへ更新し、供給地点が設定されたことを確認してからバッチを実行する。")
         if number == 5:
-            # 紐付け済みの管理行は対象抽出SQLで除外される。
-            values["management"]["linked_date"] = now
-            plan["notes"].append("ケース5は取込管理を紐付け済みにして、更新後も再登録されない条件にする。仕様書には具体的な除外条件の指定がない。")
+            plan["rows"][TABLES["daily"]] = []
+            control = {**building, "building_id": corporate + "IT02", "supply_point_number": _point(plan, 1),
+                       "ep_customer_number": f"{serial + 1:013d}"}
+            plan["rows"][TABLES["building"]].append(control)
+            upper = {key: {k.upper(): v for k, v in row.items()} for key, row in values.items()}
+            upper["building"] = {key.upper(): value for key, value in control.items()}
+            control_day = {**daily[0], "t01_kyo_ctn_tok_no": control["supply_point_number"]}
+            linked = {k.lower(): v for k, v in _existing_linked(upper, {k.upper(): v for k, v in control_day.items()}).items()}
+            linked.update(_audit(plan), delete_flg=False)
+            plan["rows"][TABLES["linked"]].append(linked)
+            plan["identifiers"].update(comparison_building_id=control["building_id"],
+                                       comparison_supply_point_number=control["supply_point_number"])
+            plan["notes"].append("更新先地点のEP30分値を置かず、画面同期・連携バッチのどちらでも結合結果0件にする。別拠点に既存生データ1件を置き、件数・監査項目が変わらないことも比較する。")
     if number == 6:
         values["management"]["linked_date"] = now
-        plan["manual_actions"].append("画面で拠点を削除後、連携バッチを実行する。生データ削除の実装有無も確認する。")
-        plan["notes"].append("現行の連携バッチは建物の削除に追従して生データをDELETEするSQLを持たないため、仕様書の削除期待と差異がある。")
+        plan["manual_actions"].append("画面で拠点を削除後、連携バッチを実行する。画面同期で生データが削除され、バッチ後も再登録されないことを確認する。")
     if number == 2:
         item = {"path": str(Path(plan["file_root"], "upload_30min.csv")), "kind": "csv", "rows": daily}
         item["sha256"] = hashlib.sha256(file_bytes(item)).hexdigest()
@@ -363,6 +423,7 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
         "sheet": catalog[suite]["sheet"],
         "specification": next(row for row in catalog[suite]["cases"] if row["number"] == number),
         "marker": marker, "start_id": start_id, "batch_at": batch_at,
+        "schema": settings.get("schema", "db_corp"),
         "batch_date": batch_at.date(), "target_month": month.strftime("%Y-%m"),
         "file_root": str((Path(output_dir) / f"{suite}_{number}" / "files").resolve()),
         "identifiers": {}, "rows": {}, "files": [], "commands": [], "manual_actions": [],
@@ -393,18 +454,29 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
             plan["notes"].append("日付だけでは対象0件にならないため、取込未完了の管理行で対象を除外する。日付範囲はCronJob側でも設定する。")
         if number == 3:
             customer = plan["rows"][TABLES["customer"]][0]
+            normal_company = customer["cmn_kigyoid_fk__c"]
             # ARVE側のVARCHAR(1300)には入るが、転記先の企業IDはVARCHAR(14)。
             customer["cmn_kigyoid_fk__c"] += "X"
             plan["identifiers"].update(error_supply_point=points[0],
                                        error_company_id=customer["cmn_kigyoid_fk__c"])
+            _recovery_sql(plan, TABLES["customer"], {"cmn_supplypointspecificnum__c": points[0]},
+                          {"cmn_kigyoid_fk__c": normal_company})
+            comparison = _reports(plan, settings, mode="zip", count=1, group=10)[0]
+            _report_row(plan, comparison, 0, zip_flg=True)
             plan["notes"].append("先頭地点のARVE企業IDを15文字にして、作成対象登録SQLの転記先company_id（VARCHAR(14)）で桁数超過エラーを発生させる。例外注入は不要。登録トランザクションがロールバックされ、ワーカー・PDF作成へ進まずバッチが異常終了する。")
+            plan["notes"].append("比較用にZIP化済みのレポート管理行・既存PDFを1件置く。recovery.sqlで企業IDを14文字へ戻せる。")
         if number == 4:
             for i, point in enumerate(points):
                 _report_row(plan, point, i, status="5")
-            plan["manual_actions"].append("再実行時に片方の地点だけPDF生成で例外を注入し、状態3/5の混在を確認する。数値不正は状態4となるため使わない。")
+            plan["rows"][TABLES["contract"]][1]["qsqb_dcis2_hvpw_ctrt"] = 0
+            _recovery_sql(plan, TABLES["contract"], {"qsqb_dcis2_spl_pt_spc_no": points[1]},
+                          {"qsqb_dcis2_hvpw_ctrt": 1600})
+            plan["notes"].append("状態5の2地点のうち片方を契約電力0にする。再実行で正常地点は状態3、契約電力0は帳票変換のValueErrorで状態5となる。recovery.sqlで契約電力を戻して再実行できる。現行処理は失敗時にも予定ファイルパスを記録するため、エラー行のパス空白という期待とは差がある。")
         plan["commands"].append(_command("generate_all_power_report", plan))
     elif suite == "KT1-3-04":
         _zip_inputs(plan, settings, active=number != 1)
+        if number == 3:
+            _zip_error(plan)
         plan["commands"].append(_command("user_power_report", plan))
         plan["notes"].append("ZIP元は1ページの検証用PDF。帳票内容の検証はKT1-3-03で行う。省サポ加入・未加入の2ファイルを同じ担当者に配置する。")
         if number == 1:
@@ -418,20 +490,19 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     elif number <= 6:
         _link(plan, settings)
     else:
-        _zip_inputs(plan, {**settings, "org_id": settings.get("rep_org_id", "REPITM"),
-                           "org_name": settings.get("rep_org_name", "アイティーエムエナジーソリューション株式会社")})
+        primary = settings["rep_org_id"]
+        comparison = settings["comparison_org_id"]
+        if primary == comparison:
+            raise ValueError("検索の比較用にrep_org_idとcomparison_org_idは別の組織を指定してください")
+        _zip_inputs(plan, {**settings, "org_id": primary, "org_name": settings["rep_org_name"]})
+        _zip_inputs(plan, {**settings, "org_id": comparison,
+                           "org_name": settings["comparison_org_name"]}, group=10)
+        plan["identifiers"].update(search_org_id=primary, comparison_org_id=comparison)
         plan["commands"].append(_command("user_power_report", plan))
         plan["manual_actions"].append("先にZIP作成バッチを実行し、その生成結果を画面で検索・ダウンロードする。ログインは既存のEP管理者（ケース7）またはREP管理者（ケース8）を使う。")
-        plan["notes"].append("REPは設定JSONのrep_org_id/rep_org_nameで指定する（既定REPITM）。受領マスタには有効なREPが6社あり、仕様書のREP5社という期待と異なる。プルダウンは実環境の組織マスタで確認する。")
-    if suite in ("KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 3:
-        points = {
-            "KT1-3-04": "CreateZipFileServiceのDB更新前（ファイル作成前に停止させる）",
-            "KT1-3-05": "引継処理の最初のDBトランザクション中",
-            "KT1-3-06": "先頭の削除が確定した後の後続テーブル処理中",
-        }
-        plan["manual_actions"].append(f"例外注入: {points[suite]}にテスト環境のデバッガ等でExceptionを発生させる。準備PGはアプリのコード・DB制約を変更しない。")
+        plan["notes"].append("検索対象REP（rep_org_id/rep_org_name、既定REPITM）と別組織の比較用REP（comparison_org_id/comparison_org_name、既定REPSEK）に加入・未加入を各1件置く。組織検索で他組織のZIPが混入しないことも確認する。受領マスタの有効REPは6社で仕様書の5社と異なる。プルダウンは実環境で確認する。")
     if suite in ("KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 4:
-        plan["manual_actions"].append("この計画は初期準備用。異常終了を一度発生させて結果を保存し、再投入・resetをせず同じ実行日で再実行する。")
+        plan["notes"].append("ケース4は再実行開始時の状態を準備する。ケース3からの実際の失敗履歴も確認する場合は、ケース3を実行後にrecovery.sqlで原因だけを取り除き、reset・再投入をせず同じケース3のバッチを再実行する。")
     return plan
 
 
@@ -545,6 +616,8 @@ def main(suite=None, argv=None):
         # DB更新前に計画を保存し、後から何を投入したか確認できるようにする。
         path = folder / ("cleanup_plan.json" if args.cleanup else "plan.json")
         path.write_text(json.dumps(plan, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+        if plan.get("recovery_sql") and not args.cleanup:
+            (folder / "recovery.sql").write_text("BEGIN;\n" + "\n".join(plan["recovery_sql"]) + "\nCOMMIT;\n", encoding="utf-8")
         if args.apply:
             url = settings.get("url") or os.getenv(settings.get("url_env", "DATABASE_URL"))
             if not url:
@@ -555,6 +628,8 @@ def main(suite=None, argv=None):
             finally:
                 engine.dispose()
         print(f"{'削除完了' if args.cleanup else '投入完了' if args.apply else '計画作成（DB接続なし）'}: {path}")
+        if plan.get("recovery_sql") and not args.cleanup:
+            print(f"復旧用SQL（自動実行なし）: {folder / 'recovery.sql'}")
         print(json.dumps({name: len(rows) for name, rows in plan['rows'].items()}, ensure_ascii=False))
         for note in plan["manual_actions"] + plan["notes"]:
             print(note)
