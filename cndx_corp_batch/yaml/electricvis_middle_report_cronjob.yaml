@@ -1,7 +1,9 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: electricvis_middle_report
+  name: electricvis-middle-report
+  labels:
+    hpecp.hpe.com/fsmount: cndx-corp-step4
 spec:
   schedule: "0 * * * *"
   timeZone: Asia/Tokyo
@@ -19,13 +21,13 @@ spec:
           restartPolicy: Never
           containers:
             - name: batch
-              image: data.ts.tdh.tepcube.jp:10140/cndx_corp_step3_maint/cndx-corp-batch:0.1
+              image: data.ts.tdh.tepcube.jp:10140/cndx-corp-step4-st/cndx-corp-batch:0.6
               imagePullPolicy: IfNotPresent
-              workingDir: /app/cndx_corp_batch
+              workingDir: /app
               command:
                 - python
                 - -m
-                - entrypoints.generate_all_power_report
+                - cndx_corp_batch.entrypoints.generate_all_power_report
               env:
                 - name: TZ
                   value: Asia/Tokyo
@@ -42,8 +44,6 @@ spec:
               envFrom:
                 - configMapRef:
                     name: cndx-corp-config
-                - secretRef:
-                    name: tableau-secret
                 - secretRef:
                     name: epdb-secret
               resources:
