@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO
 from pathlib import Path
 
-from sqlalchemy import MetaData, Table, create_engine, select
+from sqlalchemy import MetaData, String, Table, create_engine, select
 
 from ..insert_link_customer_30min_data import (
     SeedOptions as LinkOptions,
@@ -391,6 +391,13 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
             for row in plan["rows"][TABLES["import"]]:
                 row["create_status"] = "1"
             plan["notes"].append("日付だけでは対象0件にならないため、取込未完了の管理行で対象を除外する。日付範囲はCronJob側でも設定する。")
+        if number == 3:
+            customer = plan["rows"][TABLES["customer"]][0]
+            # ARVE側のVARCHAR(1300)には入るが、転記先の企業IDはVARCHAR(14)。
+            customer["cmn_kigyoid_fk__c"] += "X"
+            plan["identifiers"].update(error_supply_point=points[0],
+                                       error_company_id=customer["cmn_kigyoid_fk__c"])
+            plan["notes"].append("先頭地点のARVE企業IDを15文字にして、作成対象登録SQLの転記先company_id（VARCHAR(14)）で桁数超過エラーを発生させる。例外注入は不要。登録トランザクションがロールバックされ、ワーカー・PDF作成へ進まずバッチが異常終了する。")
         if number == 4:
             for i, point in enumerate(points):
                 _report_row(plan, point, i, status="5")
@@ -416,9 +423,8 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
         plan["commands"].append(_command("user_power_report", plan))
         plan["manual_actions"].append("先にZIP作成バッチを実行し、その生成結果を画面で検索・ダウンロードする。ログインは既存のEP管理者（ケース7）またはREP管理者（ケース8）を使う。")
         plan["notes"].append("REPは設定JSONのrep_org_id/rep_org_nameで指定する（既定REPITM）。受領マスタには有効なREPが6社あり、仕様書のREP5社という期待と異なる。プルダウンは実環境の組織マスタで確認する。")
-    if suite in ("KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 3:
+    if suite in ("KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 3:
         points = {
-            "KT1-3-03": "RegisterUnregisteredReportTargetJob.executeのDB更新中",
             "KT1-3-04": "CreateZipFileServiceのDB更新前（ファイル作成前に停止させる）",
             "KT1-3-05": "引継処理の最初のDBトランザクション中",
             "KT1-3-06": "先頭の削除が確定した後の後続テーブル処理中",
@@ -432,6 +438,12 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
 def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
     """呼出元のトランザクションで投入する。既存キーの他者データは変更しない。"""
     metadata = MetaData()
+    if plan["suite"] == "KT1-3-03" and plan["case"] == 3 and not cleanup:
+        report = Table(TABLES["report"], metadata, schema=settings.get("schema", "db_corp"),
+                       autoload_with=connection)
+        column = next((c for c in report.c if c.name.lower() == "company_id"), None)
+        if column is None or not isinstance(column.type, String) or column.type.length != 14:
+            raise ValueError("ケース3のエラー再現にはt_power_report_mng_info.company_idがVARCHAR(14)である必要があります")
     tables = {name: Table(name, metadata, schema=settings.get("schema", "db_corp"),
                           autoload_with=connection) for name, rows in plan["rows"].items() if rows}
     prepared = []
