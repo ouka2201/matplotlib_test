@@ -43,6 +43,7 @@ TABLES = {
     "co2": "t_co2_summary_report_mng_info",
 }
 SLOTS = tuple(f"t01_30t_syr{i:02}" for i in range(1, 49))
+REPORT_GROUPS = {"full": tuple(range(5, 13)), "zero": tuple(range(13, 21))}
 
 
 def load_catalog():
@@ -447,7 +448,7 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
             plan["notes"].append("整数部のフル桁用。全48枠の入力は9桁、kW換算後は10桁。日別電力量は11桁、月別電力量は13桁。TOP10・50位も10桁、TOP50の月・曜日・時間帯別の最多回数は2桁。小数部は対象外。")
         if number >= 13:
             plan["identifiers"].update(zip(("zero_usage", "no_daily_rows", "zero_contract"), points, strict=True))
-            plan["notes"].append("ゼロ電力量・実績なし・契約電力ゼロの3地点を用意する。現行帳票処理は実績なし／契約電力ゼロではエラーになるため、仕様書の正常出力期待と差異がある。")
+            plan["notes"].append("ゼロ電力量・実績なし・契約電力ゼロの3地点を用意する。現行の対象抽出SQLでは実績なしは除外され、契約電力ゼロは帳票変換でエラーになるため、仕様書の正常出力期待と差異がある。")
         if number == 1:
             for row in plan["rows"][TABLES["import"]]:
                 row["create_status"] = "1"
@@ -503,6 +504,19 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
         plan["notes"].append("検索対象REP（rep_org_id/rep_org_name、既定REPITM）と別組織の比較用REP（comparison_org_id/comparison_org_name、既定REPSEK）に加入・未加入を各1件置く。組織検索で他組織のZIPが混入しないことも確認する。受領マスタの有効REPは6社で仕様書の5社と異なる。プルダウンは実環境で確認する。")
     if suite in ("KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 4:
         plan["notes"].append("ケース4は再実行開始時の状態を準備する。ケース3からの実際の失敗履歴も確認する場合は、ケース3を実行後にrecovery.sqlで原因だけを取り除き、reset・再投入をせず同じケース3のバッチを再実行する。")
+    return plan
+
+
+def build_group_plan(group, **kwargs):
+    """帳票No.0～7の確認に共通するデータを1組だけ準備する。"""
+    if group not in REPORT_GROUPS:
+        raise ValueError(f"不明なKT1-3-03のグループ: {group}")
+    numbers = REPORT_GROUPS[group]
+    # 個別指定のケース5/13と同じキー・作成者・出力先を使い、二重投入を防ぐ。
+    plan = build_plan("KT1-3-03", numbers[0], **kwargs)
+    plan.update(group=group, case_numbers=list(numbers),
+                specifications=[row for row in load_catalog()["KT1-3-03"]["cases"] if row["number"] in numbers])
+    plan["notes"].append(f"ケース{numbers[0]}～{numbers[-1]}の共通データ。準備後にcommandsのバッチを1回起動し、同じ帳票のNo.0～7を各ケースで確認する。データ・出力先は個別ケース{numbers[0]}と共用する。")
     return plan
 
 
@@ -586,7 +600,9 @@ def main(suite=None, argv=None):
     if suite is None:
         parser.add_argument("--suite", choices=tuple(load_catalog()), required=True)
     parser.add_argument("--list", action="store_true", help="ケース一覧を表示")
-    parser.add_argument("--case", type=int, help="Excelのケース番号")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--case", type=int, help="Excelのケース番号")
+    target.add_argument("--group", choices=tuple(REPORT_GROUPS), help="KT1-3-03の共通データ: full=5～12、zero=13～20")
     parser.add_argument("--db-config", type=Path)
     parser.add_argument("--batch-date", type=datetime.fromisoformat, help="実行日時。既定2026-12-16T02:00:00、日付範囲外のケース1は12月10日")
     parser.add_argument("--output-dir", type=Path, default=Path("output/integration"))
@@ -602,15 +618,18 @@ def main(suite=None, argv=None):
         for item in load_catalog()[suite]["cases"]:
             print(f"{item['number']}: {item['category']} / {item['content']}")
         return 0
-    if args.case is None:
-        parser.error("--caseが必要です")
+    if args.case is None and args.group is None:
+        parser.error("--caseまたは--groupが必要です")
+    if args.group and suite != "KT1-3-03":
+        parser.error("--groupはKT1-3-03専用です")
     if (args.reset or args.cleanup) and not args.apply:
         parser.error("--reset/--cleanupには--applyが必要です")
     if args.apply and args.db_config is None:
         parser.error("--applyには--db-configが必要です")
     settings = json.loads(args.db_config.read_text(encoding="utf-8-sig")) if args.db_config else {}
     try:
-        plan = build_plan(suite, args.case, batch_at=args.batch_date, settings=settings, output_dir=args.output_dir)
+        options = {"batch_at": args.batch_date, "settings": settings, "output_dir": args.output_dir}
+        plan = build_group_plan(args.group, **options) if args.group else build_plan(suite, args.case, **options)
         folder = Path(plan["file_root"]).parent
         folder.mkdir(parents=True, exist_ok=True)
         # DB更新前に計画を保存し、後から何を投入したか確認できるようにする。
