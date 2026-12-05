@@ -67,7 +67,8 @@ Copy-Item cndx_corp_batch/test/integration/database.example.json output/integrat
 | 仕様書・ケース | 条件と追加手順 |
 | --- | --- |
 | KT1-3-03 / 1 | 取込未完了で作成対象0件。日付範囲はCronJob側でも設定する |
-| KT1-3-03 / 2・3 | 省サポ加入・未加入の2地点、各12か月分。3はDB更新中の例外を別途注入する |
+| KT1-3-03 / 2 | 省サポ加入・未加入の2地点、各12か月分 |
+| KT1-3-03 / 3 | 2地点のうち先頭のARVE企業IDを15文字にし、作成対象登録時に転記先VARCHAR(14)でエラーを発生させる。例外注入は不要 |
 | KT1-3-03 / 4 | 管理状態5の2地点を用意。再実行時に片方のPDF生成で例外を発生させ、3/5の混在を確認する |
 | KT1-3-03 / 5～12 | 名義・住所1300文字、番号16桁、契約電力2147483647。全48枠は9桁の整数とし、日別・月別最大電力、TOP10・50位、ロードカーブの電力を10桁にする。日別電力量は11桁、月別電力量は13桁。小数部は対象外 |
 | KT1-3-03 / 13～20 | ゼロ電力量・実績行なし・契約電力ゼロの3地点。No.0～7に共通するデータ |
@@ -92,6 +93,21 @@ Copy-Item cndx_corp_batch/test/integration/database.example.json output/integrat
 KT1-3-03の5～12は、入力の桁数に加え、現行の集計処理に通した後の整数部もフル桁になるように準備する。基準はEP30分値のVARCHAR(9)に入る整数上限 `999999999` とkWh→kWの2倍換算。日別は48枠、月別は最大31日分を合計した場合の整数桁数を使う。ピークだけを大きくせず、全枠を高い9桁値にするため、ランキングの2～10位や50位、すべての月の最大電力も10桁になる。
 
 対象月の1～10日の8:00～10:00に各5枠の高い値を置き、15日17:00を一意の最大値とする。TOP50の月別・曜日別・時間帯別グラフは、それぞれ最多の区分が2桁の回数になる。TOP50の合計は50回のため、すべての区分を2桁にするものではない。固定タイトル・説明文・ロゴ・発行元はデータによって桁数が変わらないため、元の仕様書どおりに表示を確認する。
+
+## KT1-3-03／3のエラーデータ
+
+先頭地点の `t_arve_customer_info.cmn_kigyoid_fk__c` を15文字にする。既定値は `IT000000303090X`。ARVE側はVARCHAR(1300)なので準備PGの投入は成功するが、バッチが `t_power_report_mng_info.company_id`（VARCHAR(14)）へ転記する際にPostgreSQLの桁数超過エラーとなる。数値変換の警告や個別PDFの作成エラーではなく、ワーカー起動前の作成対象登録処理で失敗する。
+
+準備PGの `--apply` 時に転記先の列がVARCHAR(14)であることを確認し、異なる場合はデータ更新前に停止する。DDLやDB制約は変更しない。エラー対象の供給地点・企業IDは計画JSONの `identifiers.error_supply_point` / `error_company_id` でも確認できる。
+
+```powershell
+.\.venv-batch\Scripts\python.exe -m cndx_corp_batch.test.integration.prepare_kt1_3_03 `
+  --case 3 --db-config output/integration_database.json --apply
+```
+
+準備後に計画JSONの `commands` にあるバッチを起動する。期待結果は異常終了（終了コード1）、作成対象登録のロールバック、PDF作成なし。比較用の既存レポート管理行・PDFはこのPGでは追加しないため、既存行・ファイルの不変まで確認する場合は別途用意する。
+
+旧版のケース3を投入済みの場合は、同じ設定・実行日で `--apply --reset` を指定してエラーデータへ入れ替える。正常に戻す場合は、エラー対象の企業ID末尾の `X` を除いた14文字へ修正する。
 
 ## 再投入・後片付け
 
@@ -125,6 +141,7 @@ KT1-3-03の5～12は、入力の桁数に加え、現行の集計処理に通し
 ## 確認済みの範囲
 
 ```powershell
+$env:MPLCONFIGDIR = (New-Item -ItemType Directory -Path output/matplotlib -Force).FullName
 .\.venv-batch\Scripts\python.exe -m pytest cndx_corp_batch/tests/integration/test_prepare_cases.py -q `
   --basetemp=output/pytest_integration -o cache_dir=output/pytest_cache_integration
 ```
