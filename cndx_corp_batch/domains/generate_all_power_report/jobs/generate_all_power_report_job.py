@@ -1,9 +1,11 @@
 import logging
 import logging.handlers
 import multiprocessing
+import os
 from concurrent.futures import (
     ProcessPoolExecutor,
 )
+from concurrent.futures.process import BrokenProcessPool
 
 from cndx_corp_batch.common.context import BatchContext
 from cndx_corp_batch.common.time import (
@@ -66,7 +68,11 @@ class GenerateAllPowerReportJob(BaseJob):
             self.logger.info("作成対象は0件です。")
             return
         # LOOP：コア数分で並列処理する。対象件数より多くのプロセスは作らない。
-        count = min(cpu_workers(), output_count)
+        available_workers = cpu_workers()
+        configured_workers = int(os.getenv("REPORT_MAX_WORKERS", str(available_workers)))
+        if configured_workers < 1:
+            raise ValueError("REPORT_MAX_WORKERS must be at least 1")
+        count = min(available_workers, configured_workers, output_count)
 
         console_handler = logging.StreamHandler()
         formatter = logging.Formatter(
@@ -92,10 +98,13 @@ class GenerateAllPowerReportJob(BaseJob):
                         try:
                             future.result()
                             self.logger.info("タスク %s/%s 処理終了", i, output_count)
-                        except Exception:
-                            self.logger.exception(
-                                "タスク %s/%s エラー", i, output_count
-                            )
+                        except BrokenProcessPool as exc:
+                            raise RuntimeError(
+                                "レポート作成ワーカーが異常終了しました。"
+                                " ワーカーの初期化ログを確認してください。"
+                            ) from exc
+                        except Exception as exc:
+                            self.logger.error("タスク %s/%s エラー: %s", i, output_count, exc)
             finally:
                 listener.stop()
         self.logger.info("電力見える化レポート一括作成バッチ実行完了。")

@@ -4,6 +4,8 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import pytest
+
 from cndx_corp_batch.common.logger import BatchLogger
 from cndx_corp_batch.domains.generate_all_power_report.jobs.generate_all_power_report_job import (
     GenerateAllPowerReportJob,
@@ -24,7 +26,8 @@ def context():
     )
 
 
-def test_worker_count_is_limited_by_target_count(monkeypatch):
+@pytest.mark.parametrize(("worker_limit", "expected"), [(None, 2), ("1", 1)])
+def test_worker_count_is_limited_by_target_count(monkeypatch, worker_limit, expected):
     job = GenerateAllPowerReportJob(context(), date(2026, 5, 15))
     job.register_report_job.execute = Mock()
     job.get_report_target_job.execute = Mock(return_value=["one", "two"])
@@ -35,10 +38,14 @@ def test_worker_count_is_limited_by_target_count(monkeypatch):
         ),
         lambda: 8,
     )
+    if worker_limit is None:
+        monkeypatch.delenv("REPORT_MAX_WORKERS", raising=False)
+    else:
+        monkeypatch.setenv("REPORT_MAX_WORKERS", worker_limit)
 
     class Executor:
         def __init__(self, max_workers, **kwargs):
-            assert max_workers == 2
+            assert max_workers == expected
 
         def __enter__(self):
             return self

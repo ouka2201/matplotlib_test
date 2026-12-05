@@ -2,6 +2,7 @@
 
 import logging
 from contextlib import contextmanager
+from concurrent.futures.process import BrokenProcessPool
 from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -134,6 +135,28 @@ class _FakeListener:
 
     def stop(self):
         self.stopped = True
+
+
+def test_broken_worker_pool_stops_repeating_task_errors(monkeypatch):
+    job = job_module.GenerateAllPowerReportJob(make_context(), date(2026, 5, 15))
+    job.register_report_job.execute = Mock()
+    job.get_report_target_job.execute = Mock(return_value=[target("one"), target("two")])
+    monkeypatch.setattr(job_module, "cpu_workers", lambda: 2)
+    monkeypatch.delenv("REPORT_MAX_WORKERS", raising=False)
+
+    class BrokenExecutor(_FakeExecutor):
+        def submit(self, function, row, report_month):
+            self.submitted.append((function, row, report_month))
+            future = Mock()
+            future.result.side_effect = BrokenProcessPool("worker exited")
+            return future
+
+    monkeypatch.setattr(job_module, "ProcessPoolExecutor", BrokenExecutor)
+    monkeypatch.setattr(job_module.multiprocessing, "Manager", _FakeManager)
+    monkeypatch.setattr(job_module.logging.handlers, "QueueListener", _FakeListener)
+
+    with pytest.raises(RuntimeError, match="ワーカーが異常終了"):
+        job.execute()
 
 
 def test_each_target_is_submitted_once_and_error_does_not_stop_later_targets(

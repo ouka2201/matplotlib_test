@@ -39,6 +39,8 @@ spec:
                   value: "3"
                 - name: REPORT_MONTH_OFFSET_AFTER
                   value: "2"
+                - name: REPORT_MAX_WORKERS
+                  value: "1"
                 - name: REPORT_OUTPUT_DIR
                   value: /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/power_report
               envFrom:
