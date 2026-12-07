@@ -113,7 +113,7 @@ def calendar_power(kw: Any) -> Any:
 
 
 def most_common_labels(counts: Any, names: Any) -> Any:
-    """帳票出力項目仕様説明書_No.6 項番19：最多の区分を最大3件、半角空白で連結する。
+    """STEP3 No.6：最多の区分を表示順に半角空白で連結する。
 
     同率の区分はcountsの表示順に選ぶ。仕様書No.6の月別・曜日別・
     時間帯別の特徴に共通で使用する。
@@ -123,9 +123,9 @@ def most_common_labels(counts: Any, names: Any) -> Any:
         names (dict): countsのindexをキー、表示名を値とする辞書。
 
     Returns:
-        str: 最多の区分名を最大3件、半角スペースで結合した文字列。
+        str: 最多の区分名。欄幅での省略は描画時に行う。
     """
-    leaders = counts.index[counts == counts.max()][:3]
+    leaders = counts.index[counts == counts.max()]
     return " ".join(names[key] for key in leaders)
 
 
@@ -196,10 +196,18 @@ def build_context(df: Any, config: Any) -> Any:
         if monthly_peak is not None
         else last_month.copy()
     )
-    daily_idx = last_month.groupby(last_month.timestamp.dt.date)["kw"].idxmax()
-    daily = last_month.loc[daily_idx].copy()
-    # No.1でのみ使用する表示値。集計・順位・No.2の48枠は、丸め前のkwを使用する。
-    daily["display_kw"] = daily.kw.map(calendar_power)
+    # STEP3は日別最大に一致する全枠をTOP3候補にし、カレンダーの時刻はMAXを表示する。
+    daily_max = last_month.groupby(last_month.timestamp.dt.date)["kw"].transform("max")
+    daily_peaks = last_month.loc[last_month.kw == daily_max].copy()
+    daily_peaks["calendar_timestamp"] = daily_peaks.groupby(
+        daily_peaks.timestamp.dt.date
+    )["timestamp"].transform("max")
+    # No.1の表示だけを丸め、順位・No.2の48枠・月間値は丸め前のkwを使う。
+    daily_peaks["display_kw"] = daily_peaks.kw.map(calendar_power)
+    daily = daily_peaks.loc[~daily_peaks.timestamp.dt.date.duplicated()].copy()
+    daily_top = daily_peaks.sort_values(
+        ["kw", "timestamp"], ascending=[False, True]
+    ).head(3)
     # 実績のある月だけを年月順に並べる。存在しない月を0kWhとはみなさない。
     months = pd.period_range(actual_start, actual_end - timedelta(days=1), freq="M")
     monthly = (
@@ -258,7 +266,7 @@ def build_context(df: Any, config: Any) -> Any:
             cells.append(
                 {
                     "day": number,
-                    "time": r.timestamp.strftime("%H:%M") if r is not None else None,
+                    "time": r.calendar_timestamp.strftime("%H:%M") if r is not None else None,
                     "kw": r.display_kw if r is not None else None,
                     "kind": (
                         "holiday"
@@ -268,11 +276,11 @@ def build_context(df: Any, config: Any) -> Any:
                 }
             )
         weeks.append(cells)
-    daily_top = daily.sort_values(["kw", "timestamp"], ascending=[False, True]).head(3)
     month_str = f"{month:%Y年%m月}"
-    # 同率の特徴は各グラフの表示順に最大3件まで、半角スペースで並べる。
+    # STEP3の月別コメントは暦月の昇順。グラフの年月順とは分ける。
+    calendar_month_count = month_count.groupby(month_count.index.month).sum().sort_index()
     peak_month_str = most_common_labels(
-        month_count, {p: f"{p.month:02d}月" for p in months}
+        calendar_month_count, {m: f"{m:02d}月" for m in calendar_month_count.index}
     )
     # contextは見出し・説明文・表などに使う表示用データ。
     # seriesはグラフで使うDataFrameや件数の集計結果。用途を分けて描画処理へ渡す。
@@ -351,6 +359,7 @@ def build_context(df: Any, config: Any) -> Any:
     series = {
         "day": day,
         "daily": daily,
+        "daily_top": daily_top,
         "monthly": monthly,
         "df": df,
         "top": top,

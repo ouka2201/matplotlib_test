@@ -72,14 +72,14 @@ class No6DurationTests(unittest.TestCase):
         self.assertEqual(len(series["top"]), 50)
         self.assertEqual(
             context["top_rows"][0],
-            {"rank": 1, "date": "2026/06/30（火）", "time": "23:30", "kw": 401.7},
+            {"rank": 1, "date": "2026/06/30(火)", "time": "23:30", "kw": 401.7},
         )
-        self.assertEqual(context["top_rows"][1]["date"], "2025/07/01（火）")
+        self.assertEqual(context["top_rows"][1]["date"], "2025/07/01(火)")
         self.assertEqual(context["top_rows"][1]["time"], "00:00")
         self.assertEqual(context["top_rows"][2]["time"], "00:30")
         self.assertEqual(
             context["rank50_row"],
-            {"rank": 50, "date": "2025/07/25（金）", "time": "00:00", "kw": 201.4},
+            {"rank": 50, "date": "2025/07/25(金)", "time": "00:00", "kw": 201.4},
         )
         self.assertEqual(series["hour_count"].loc[0], 49)
         self.assertEqual(series["hour_count"].loc[23], 1)
@@ -87,12 +87,12 @@ class No6DurationTests(unittest.TestCase):
         for key in ("month_count", "weekday_count", "hour_count"):
             self.assertEqual(series[key].sum(), 50)
 
-    def test_same_count_features_use_display_order_and_three_labels(self):
-        """4件が同率の場合も、先頭3件だけを半角スペースで連結する。"""
+    def test_same_count_features_keep_all_leaders_in_display_order(self):
+        """同率の件数を3件に制限せず、欄幅での省略を描画処理に任せる。"""
         counts = pd.Series([5, 5, 1, 5, 5], index=[23, 0, 1, 2, 3])
         self.assertEqual(
             most_common_labels(counts, {i: f"{i:02d}時" for i in counts.index}),
-            "23時 00時 02時",
+            "23時 00時 02時 03時",
         )
         counts.loc[1] = 6
         self.assertEqual(
@@ -111,11 +111,11 @@ class No6DurationTests(unittest.TestCase):
                 [top_table[0, i].get_text().get_text() for i in range(4)],
                 ["順位", "年月日", "時分", "電力(kW)"],
             )
-            self.assertEqual(top_table[1, 3].get_text().get_text(), "401.7")
+            self.assertEqual(top_table[1, 3].get_text().get_text(), "402")
             self.assertEqual(len(rank50_table), 4)  # 50位の行には見出しを付けない。
             self.assertEqual(
                 [rank50_table[0, i].get_text().get_text() for i in range(4)],
-                ["50", "2025/07/25（金）", "00:00", "201.4"],
+                ["50", "2025/07/25(金)", "00:00", "201"],
             )
             self.assertEqual(len(fig.axes[1].get_xticklabels()), 45)
             for ax, key in zip(

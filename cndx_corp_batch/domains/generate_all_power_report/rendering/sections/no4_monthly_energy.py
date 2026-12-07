@@ -39,6 +39,7 @@ def draw_no4(page: Any, series: Any):
     ax.set_xlim(-0.6, count - 0.4)
     ax.set_xticks(range(count), dates, rotation=90, fontsize=6)
     ax.set_ylim(0, max(1, values.max()) * 1.15)
+    page.fit_y_axis(ax, left=141)
     for rank, i in enumerate(
         sorted(range(count), key=lambda j: (-values[j], j))[:3], 1
     ):

@@ -34,7 +34,7 @@ def draw_no2(page: Any, series: Any):
     # ここでは再換算せず、No.1の1位と同じ日の48枠をそのまま描く。
     values = day.kw.to_numpy()
     peak = int(values.argmax())
-    # 同じ最大値が複数ある場合も、No.1と同じく最も早い枠をピークとして強調する。
+    # 同率最大の枠をすべて赤にし、説明文には最も早い枠を使う。
     ax.bar(
         range(48),
         values,
@@ -44,6 +44,7 @@ def draw_no2(page: Any, series: Any):
     ax.set_xlim(-0.7, 47.7)
     ax.set_ylim(0, max(1, values.max()) * 1.1)
     ax.set_xticks(range(0, 48, 2), [str(i) for i in range(24)], fontsize=5.3)
+    page.fit_y_axis(ax, mode="ellipsis")
     ts = day.iloc[peak].timestamp
     note(
         91.2,

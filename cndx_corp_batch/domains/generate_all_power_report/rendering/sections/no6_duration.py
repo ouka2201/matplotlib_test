@@ -4,6 +4,7 @@ from datetime import timedelta
 from typing import Any
 
 import numpy as np
+from matplotlib.font_manager import FontProperties
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import MaxNLocator
 
@@ -13,6 +14,8 @@ from ..styles import (
     TITLE,
     TOP_BLUE,
     TOP_RED,
+    WIDTH,
+    fit_label,
     format_number,
 )
 
@@ -87,8 +90,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
     # 電力順位と日時ラベルの対応はduration_axisで決定済み。
     # ここでは並べ替え直さず、そのまま曲線と横軸を描く。
     ordered, ticks, labels = duration_data
-    # 大きな電力では桁区切りの目盛りが長くなるので、縦軸用の余白を増やす。
-    left = 12.0 if ordered.kw.max() >= 1000 else 9.95
+    left = 9.95
     chart_top = 14.0 if not context.get("has_full_year", True) else 12.0
     ax = axes(left, chart_top, 108.95 - left, 59.2 - chart_top, "電力(kW)")
     rank = range(1, len(ordered) + 1)
@@ -96,6 +98,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
     ax.plot(rank, ordered.kw, color=DURATION_BLUE, lw=0.4)
     ax.set_xlim(1, len(ordered))
     ax.set_ylim(0, max(1, ordered.kw.max()) * 1.1)
+    page.fit_y_axis(ax)
     ax.set_xticks(ticks, labels, rotation=90, fontsize=3.8)
     # 上位10件と50位は同じ順位から取得し、50位がなければ実績なしを表示する。
     # kWへの換算はDB取得時に済んでいる。
@@ -114,6 +117,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
             top_rows,
             widths,
             4.2,
+            overflow_columns=(3,),
         )
     ]
     r = context["rank50_row"]
@@ -128,6 +132,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
                 [[r["rank"], r["date"], r["time"], format_number(r["kw"])]],
                 widths,
                 4.2,
+                overflow_columns=(3,),
             )
         )
     else:
@@ -224,17 +229,28 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
                     ha="center",
                     color=BLACK,
                 )
+    feature_lines = [
+        f"{top_label}を見ると、以下の特徴があります",
+        f"月別で多いのは{context['top_month']}",
+        f"曜日別で多いのは{context['top_weekdays']}",
+        f"時間帯別で多いのは{context['top_hours']}",
+    ]
+    # 件数では制限せず、STEP3の固定幅欄と同じく区分の途中で切らずに末尾省略する。
+    renderer = page.fig.canvas.get_renderer()
+    properties = FontProperties(size=7.1)
+    feature_lines = [
+        fit_label(
+            line, 51 / WIDTH * page.fig.bbox.width, renderer,
+            properties, " …", whole_words=True,
+        )
+        for line in feature_lines
+    ]
     note(
         169.0,
         74.0,
         55.0,
         15.7,
-        [
-            f"{top_label}を見ると、以下の特徴があります",
-            f"月別で多いのは{context['top_month']}",
-            f"曜日別で多いのは{context['top_weekdays']}",
-            f"時間帯別で多いのは{context['top_hours']}",
-        ],
+        feature_lines,
     )
     note(
         141.0,

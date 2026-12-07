@@ -7,7 +7,7 @@ from matplotlib.patches import Circle, Rectangle
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 from .icons import draw_advice_bulb
-from .styles import BLACK, HEIGHT, TITLE, WIDTH
+from .styles import BLACK, HEIGHT, TITLE, WIDTH, fit_label
 
 
 class PageCanvas:
@@ -57,6 +57,51 @@ class PageCanvas:
             **kwargs,
         )
         return item
+
+    def fit_y_axis(self, ax: Any, left: float = 0, mode: str = "full") -> None:
+        """STEP3の全桁・単位短縮・末尾省略の目盛りを、左端までに収める。"""
+        renderer = self.fig.canvas.get_renderer()
+        properties = ax.get_yticklabels()[0].get_fontproperties()
+        pixels_per_mm = self.fig.bbox.width / WIDTH
+        title_width = ax.yaxis.label.get_window_extent(renderer).width
+        gap = (
+            (ax.yaxis.labelpad + ax.yaxis.get_major_ticks()[0].get_pad())
+            * self.fig.dpi / 72
+        )
+        available = ax.bbox.x0 - left * pixels_per_mm - title_width - gap - 2
+
+        def widest(formatter: Any) -> float:
+            return max(
+                renderer.get_text_width_height_descent(
+                    formatter(value, None), properties, False
+                )[0]
+                for value in ax.get_yticks()
+                if ax.get_ylim()[0] <= value <= ax.get_ylim()[1]
+            )
+
+        formatter = FuncFormatter(lambda value, _: f"{value:,.0f}")
+        if mode == "ellipsis":
+            formatter = FuncFormatter(
+                lambda value, _: fit_label(f"{value:,.0f}", available, renderer, properties)
+            )
+        elif mode == "compact" and widest(formatter) > available:
+            for divisor, suffix in ((1e3, "K"), (1e6, "M"), (1e9, "G"), (1e12, "T")):
+                formatter = FuncFormatter(
+                    lambda value, _, d=divisor, s=suffix:
+                    f"{value / d:.6f}".rstrip("0").rstrip(".") + s
+                )
+                if widest(formatter) <= available:
+                    break
+        ax.yaxis.set_major_formatter(formatter)
+        missing = max(0, widest(formatter) - available)
+        if missing:
+            # 右端を固定したまま、目盛りと軸名の領域を確保する。
+            position = ax.get_position()
+            delta = missing / self.fig.bbox.width
+            ax.set_position([
+                position.x0 + delta, position.y0,
+                position.width - delta, position.height,
+            ])
 
 
 class FirstPageCanvas(PageCanvas):
@@ -304,6 +349,7 @@ class SecondPageCanvas(PageCanvas):
         rows: Any,
         widths: Any,
         size: Any,
+        overflow_columns: tuple[int, ...] = (),
     ) -> Any:
         """固定寸法の領域に、罫線付きの集計表を描画する。
 
@@ -316,6 +362,7 @@ class SecondPageCanvas(PageCanvas):
             rows (list[list]): 表に表示する行データ。
             widths (list[float]): 各列の幅の比率。合計を1にする。
             size (float): 文字サイズ（pt）。
+            overflow_columns (tuple[int, ...]): 幅不足時に#表示する数値列。
 
         Returns:
             matplotlib.table.Table: 描画した表オブジェクト。
@@ -340,12 +387,18 @@ class SecondPageCanvas(PageCanvas):
         # 順位表は幅が狭いため、日付や小数が隣の列にはみ出さないようにする。
         renderer = self.fig.canvas.get_renderer()
         table_width = ax.get_window_extent(renderer).width
-        for (_, column), cell in t.get_celld().items():
+        for (row, column), cell in t.get_celld().items():
             item = cell.get_text()
             text_width = renderer.get_text_width_height_descent(
                 item.get_text(), item.get_fontproperties(), False
             )[0]
             available = table_width * widths[column] * (1 - 2 * cell.PAD)
             if text_width > available:
-                item.set_fontsize(size * available / text_width * 0.98)
+                if column in overflow_columns and not (headers is not None and row == 0):
+                    item.set_text(fit_label(
+                        item.get_text(), available, renderer,
+                        item.get_fontproperties(), "#",
+                    ))
+                else:
+                    item.set_fontsize(size * available / text_width * 0.98)
         return t
