@@ -1,6 +1,8 @@
 """処理18・19：帳票画像を配置してPDFを出力する。PDFの生成にはHTMLとChromiumを使用する。"""
 
+import os
 from pathlib import Path
+from stat import S_IMODE
 from tempfile import NamedTemporaryFile
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
@@ -110,6 +112,10 @@ class PdfPrinter:
 def save_pdf(data, output):
     """PDFを固有の一時ファイルへ書き、成功時だけ保存先と置き換える。
 
+    新規PDFは0644で共有先から読み取れるようにする。再作成時は既存の
+    アクセス権とPOSIXの所有者・グループを引き継ぐ。ただし従来の一時保存で
+    付いていた0600は0644へ補正する。権限の設定に失敗した場合も既存PDFを残す。
+
     Args:
         data (bytes): 完成したPDF。
         output (pathlib.Path): 顧客ごとに異なるPDF保存先。
@@ -119,6 +125,13 @@ def save_pdf(data, output):
     """
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        existing = output.stat()
+    except FileNotFoundError:
+        existing = None
+    permissions = S_IMODE(existing.st_mode) & 0o777 if existing else 0o644
+    if permissions == 0o600:
+        permissions = 0o644
     # 最終PDFを直接上書きしない。同じ出力フォルダー内に固有名で一時保存する。
     temporary = None
     try:
@@ -127,6 +140,12 @@ def save_pdf(data, output):
         ) as file:
             temporary = Path(file.name)
             file.write(data)
+        if os.name == "posix" and existing is not None:
+            current = temporary.stat()
+            if (current.st_uid, current.st_gid) != (existing.st_uid, existing.st_gid):
+                os.chown(temporary, existing.st_uid, existing.st_gid)
+        # NamedTemporaryFileの0600を最終PDFへ持ち込まない。chown後に権限を確定する。
+        temporary.chmod(permissions)
         # 完全に書き終わってから最終名へ置き換える。途中で失敗した場合は既存のPDFを残す。
         temporary.replace(output)
     finally:
