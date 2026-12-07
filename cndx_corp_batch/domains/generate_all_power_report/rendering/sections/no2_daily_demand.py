@@ -33,12 +33,12 @@ def draw_no2(page, series):
     # ここでは再換算せず、No.1の1位と同じ日の48枠をそのまま描く。
     values = day.kw.to_numpy()
     peak = int(values.argmax())
-    # 同じ最大値が複数ある場合も、No.1と同じく最も早い枠をピークとして強調する。
+    # 同率最大の枠をすべて赤にし、説明文には最も早い枠を使う。
     ax.bar(
         range(48),
         values,
         width=0.82,
-        color=[DAILY_RED if i == peak else DAILY_BLUE for i in range(48)],
+        color=[DAILY_RED if value == values[peak] else DAILY_BLUE for value in values],
     )
     ax.set_xlim(-0.7, 47.7)
     ax.set_ylim(0, max(1, values.max()) * 1.1)
