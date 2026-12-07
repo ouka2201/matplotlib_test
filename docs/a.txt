@@ -1,18 +1,162 @@
-2026-12-05 14:08:29,357 INFO ForkProcess-2 9999010000000000001001 レポート作成処理開始...
-2026-12-05 14:08:29,361 ERROR BLMMRCRREPORTCREATE run:fea44d94-a15e-4eb2-92ff-a92e8fc94660 job:generate_all_power_report_job generate_all_power_report_job.py:109 execute タスク 5001/5002 エラー: No row was found when one was required
-2026-12-05 14:08:29,361 INFO ForkProcess-2 9999010000000000001002 レポート作成処理開始...
-2026-12-05 14:08:29,363 ERROR BLMMRCRREPORTCREATE run:fea44d94-a15e-4eb2-92ff-a92e8fc94660 job:generate_all_power_report_job generate_all_power_report_job.py:109 execute タスク 5002/5002 エラー: No row was found when one was required
-2026-12-05 14:08:29,422 INFO BLMMRCRREPORTCREATE run:fea44d94-a15e-4eb2-92ff-a92e8fc94660 job:generate_all_power_report_job generate_all_power_report_job.py:114 execute 電力見える化レポート一括作成バッチ実行完了。
-2026-12-05 14:08:29,422 INFO BLMMRCRREPORTCREATE run:fea44d94-a15e-4eb2-92ff-a92e8fc94660 job:generate_all_power_report_job base.py:82 _log_success [SUCCESS] job=generate_all_power_report_job elapsed=42.52s
+2026-12-07 17:15:24,544 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job base.py:78 _log_start [START] job=periodic_delete_job
+2026-12-07 17:15:24,664 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job periodic_delete_job.py:118 _delete_zip_rows t_user_power_report_mng_info: 3件処理
+2026-12-07 17:15:24,697 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job periodic_delete_job.py:143 _delete_old_rows t_power_report_mng_info: 0件削除
+2026-12-07 17:15:24,998 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job periodic_delete_job.py:143 _delete_old_rows t_ep_electricity_data_30min: 0件削除
+2026-12-07 17:15:25,012 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job periodic_delete_job.py:143 _delete_old_rows t_30min_import_mng: 0件削除
+2026-12-07 17:15:25,014 ERROR BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job base.py:89 _log_error [ERROR] job=periodic_delete_job elapsed=0.47s error=(psycopg2.errors.UndefinedTable) relation "db_corp.t_co2_summary_report_mng_info" does not exist
+LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
+                                                   ^
+
+[SQL: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_summary_report_mng_info WHERE file_created_at < %(cutoff)s  ORDER BY creation_id, org_id LIMIT %(limit)s]
+[parameters: {'cutoff': datetime.datetime(2026, 12, 6, 17, 15, 24, 544871), 'limit': 1000}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
 Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+psycopg2.errors.UndefinedTable: relation "db_corp.t_co2_summary_report_mng_info" does not exist
+LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
+                                                   ^
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/jobs/base.py", line 57, in run
+    result = self.execute(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/periodic_delete/jobs/periodic_delete_job.py", line 203, in execute
+    _delete_zip_rows(
+  File "/app/cndx_corp_batch/domains/periodic_delete/jobs/periodic_delete_job.py", line 112, in _delete_zip_rows
+    rows = session.execute(query, params).mappings().all()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2362, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2256, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1418, in execute
+    return meth(
+           ^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 515, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1640, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2355, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.ProgrammingError: (psycopg2.errors.UndefinedTable) relation "db_corp.t_co2_summary_report_mng_info" does not exist
+LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
+                                                   ^
+
+[SQL: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_summary_report_mng_info WHERE file_created_at < %(cutoff)s  ORDER BY creation_id, org_id LIMIT %(limit)s]
+[parameters: {'cutoff': datetime.datetime(2026, 12, 6, 17, 15, 24, 544871), 'limit': 1000}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+--- Logging error ---
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+psycopg2.errors.UndefinedTable: relation "db_corp.t_co2_summary_report_mng_info" does not exist
+LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
+                                                   ^
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/entrypoints/periodic_delete.py", line 40, in main
+    PeriodicDeleteJob(context, batch_at).run()
+  File "/app/cndx_corp_batch/jobs/base.py", line 57, in run
+    result = self.execute(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/periodic_delete/jobs/periodic_delete_job.py", line 203, in execute
+    _delete_zip_rows(
+  File "/app/cndx_corp_batch/domains/periodic_delete/jobs/periodic_delete_job.py", line 112, in _delete_zip_rows
+    rows = session.execute(query, params).mappings().all()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2362, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2256, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1418, in execute
+    return meth(
+           ^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 515, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1640, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2355, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.ProgrammingError: (psycopg2.errors.UndefinedTable) relation "db_corp.t_co2_summary_report_mng_info" does not exist
+LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
+                                                   ^
+
+[SQL: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_summary_report_mng_info WHERE file_created_at < %(cutoff)s  ORDER BY creation_id, org_id LIMIT %(limit)s]
+[parameters: {'cutoff': datetime.datetime(2026, 12, 6, 17, 15, 24, 544871), 'limit': 1000}]
+(Background on this error at: https://sqlalche.me/e/20/f405)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 464, in format
+    return self._format(record)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 460, in _format
+    return self._fmt % values
+           ~~~~~~~~~~^~~~~~~~
+KeyError: 'job_name'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 1160, in emit
+    msg = self.format(record)
+          ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 999, in format
+    return fmt.format(record)
+           ^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 706, in format
+    s = self.formatMessage(record)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 675, in formatMessage
+    return self._style.format(record)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 466, in format
+    raise ValueError('Formatting field not found in record: %s' % e)
+ValueError: Formatting field not found in record: 'job_name'
+Call stack:
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/app/cndx_corp_batch/entrypoints/generate_all_power_report.py", line 36, in <module>
+  File "/app/cndx_corp_batch/entrypoints/periodic_delete.py", line 48, in <module>
     sys.exit(main())
-             ^^^^^^
-  File "/app/cndx_corp_batch/entrypoints/generate_all_power_report.py", line 32, in main
-    context.close()
-  File "/app/cndx_corp_batch/common/context.py", line 43, in close
-    if self.db_session:
-       ^^^^^^^^^^^^^^^
-AttributeError: 'BatchContext' object has no attribute 'db_session'
+  File "/app/cndx_corp_batch/entrypoints/periodic_delete.py", line 43, in main
+    context.logger.exception("定期削除バッチに失敗しました。")
+Message: '定期削除バッチに失敗しました。'
+Arguments: ()
