@@ -22,7 +22,7 @@ def draw_first_page(series, config):
     page = FirstPageCanvas()
     # 全No.を同じFigureへ直接描画する。配置・寸法は各No.のファイルで調整する。
     draw_no0(page, config)
-    draw_no1(page, series["daily"], config)
+    draw_no1(page, series["daily"], config, series.get("daily_top"))
     # 既存の描画順を維持する。③・④は仕様書ではNo.4・No.5に対応する。
     draw_no4(page, series)
     draw_no5(page, series, config)

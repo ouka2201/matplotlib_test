@@ -46,15 +46,21 @@ def draw_no5(page, series, config):
         fontsize=6.4,
         color=BLACK,
     )
-    # 小数を省略せず、1か月分の幅へ文字サイズを合わせる。
+    # STEP3と同じく、横幅に収まらない値は縮小せず縦向きに表示する。
     renderer = page.fig.canvas.get_renderer()
     available = ax.get_window_extent(renderer).width / count * 0.88
-    for label in labels:
-        width = renderer.get_text_width_height_descent(
+    widths = [
+        renderer.get_text_width_height_descent(
             label.get_text(), label.get_fontproperties(), False
         )[0]
-        if width > available:
-            label.set_fontsize(label.get_fontsize() * available / width)
+        for label in labels
+    ]
+    if max(widths) > available:
+        for label in labels:
+            label.set_rotation(90)
+        headroom = (max(widths) + 5 * page.fig.dpi / 72) / ax.bbox.height
+        ax.set_ylim(0, max(1, values.max(), contract) / (1 - min(headroom, 0.8)))
+    page.fit_y_axis(ax, left=141, mode="compact")
     ax.axhline(contract, color=POWER_RED, ls="--", lw=0.8, label="契約電力")
     ax.legend(
         loc="upper center", bbox_to_anchor=(0.5, 1.15), frameon=False, fontsize=6.8

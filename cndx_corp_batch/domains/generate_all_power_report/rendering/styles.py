@@ -1,6 +1,7 @@
 """ページ寸法・仕様色・数値表示・共通注記の定義。"""
 
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 # A4横の用紙から左右上下8mmの余白を除いた、外枠内の寸法。
 WIDTH, HEIGHT = 281, 194
@@ -41,3 +42,36 @@ def format_number(value: float) -> str:
         str: 指数表記を使わない、桁区切りの電力値。
     """
     return f"{Decimal(str(value)).quantize(Decimal('1'), rounding=ROUND_HALF_UP):,}"
+
+
+def fit_label(
+    label: str, width: float, renderer: Any, properties: Any,
+    overflow: str = "…", whole_words: bool = False,
+) -> str:
+    """STEP3の固定幅欄に合わせ、幅不足時は非表示・#・末尾省略にする。"""
+    def fits(value: str) -> bool:
+        measured = renderer.get_text_width_height_descent(value, properties, False)[0]
+        return measured <= width
+
+    if fits(label):
+        return label
+    if not overflow:
+        return ""
+    if overflow == "#":
+        hash_width = renderer.get_text_width_height_descent("#", properties, False)[0]
+        return "#" * max(0, int(width / hash_width))
+    if not fits(overflow):
+        return ""
+    if whole_words:
+        words = label.split(" ")
+        while words and not fits(" ".join(words) + overflow):
+            words.pop()
+        return " ".join(words) + overflow
+    low, high = 0, len(label)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if fits(label[:middle] + overflow):
+            low = middle
+        else:
+            high = middle - 1
+    return label[:low].rstrip() + overflow

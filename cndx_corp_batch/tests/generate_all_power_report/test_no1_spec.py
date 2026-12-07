@@ -59,10 +59,11 @@ class No1SpecTests(unittest.TestCase):
         )
         self.assertEqual(
             [row["date"] for row in context["daily_top"]],
-            ["2026/06/02（火）", "2026/06/03（水）", "2026/06/01（月）"],
+            ["2026/06/02(火)", "2026/06/02(火)", "2026/06/03(水)"],
         )
         self.assertEqual([row["kw"] for row in context["daily_top"]], [202, 202, 202])
         self.assertEqual(context["daily_top"][0]["time"], "10:00〜10:30")
+        self.assertEqual(context["daily_top"][1]["time"], "10:30〜11:00")
         self.assertEqual(context["day_peak_time"], context["daily_top"][0]["time"])
         self.assertEqual(series["day"].kw.max(), 201.4)
         self.assertEqual(
@@ -71,6 +72,7 @@ class No1SpecTests(unittest.TestCase):
         )
         cells = [cell for week in context["weeks"] for cell in week if cell]
         self.assertEqual(cells[0]["kw"], 202)
+        self.assertEqual(cells[1]["time"], "10:30")
 
     def test_dynamic_rows_backgrounds_dates_and_rank_text(self):
         """4・5・6週になる月について、曜日別の仕様色、MM/DD、TOP3の書式を確認する。"""
@@ -115,10 +117,10 @@ class No1SpecTests(unittest.TestCase):
                         )
                         self.assertEqual(patch.get_facecolor(), to_rgba(color))
                     texts = [item.get_text() for item in fig.axes[0].texts]
-                    self.assertIn(f"{month.month}/1", texts)
+                    self.assertIn(f"{month.month}/01", texts)
                     self.assertIn("202kW", texts)
                     weekday = "月火水木金土日"[month.weekday()]
-                    self.assertIn(f"1位 1日（{weekday}） 19:00〜19:30 202kW", texts)
+                    self.assertIn(f"1位  01日({weekday})  19:00〜19:30 202kW", texts)
                     self.assertIn("TOP3は以下のとおりでした", texts)
                 finally:
                     plt.close(fig)

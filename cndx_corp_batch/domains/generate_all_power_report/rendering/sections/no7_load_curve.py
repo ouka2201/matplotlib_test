@@ -63,6 +63,7 @@ def draw_no7(page: Any, s: Any, context: Any):
     ax.bar(range(week_frames), week.kw, width=0.9, color=colors)
     ax.set_xlim(-0.5, week_frames - 0.5)
     ax.set_ylim(0, max(1, max_kw) * 1.08)
+    page.fit_y_axis(ax, mode="compact")
     xt, xtlabels = [], []
     # 1日48枠を基準に日付の境界線と0・6・12・18時の目盛りを置く。
     for i in range(week_days):
