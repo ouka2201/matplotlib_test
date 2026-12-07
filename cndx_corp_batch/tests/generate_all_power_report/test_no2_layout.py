@@ -7,8 +7,14 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.colors import to_rgba
 
+from cndx_corp_batch.domains.generate_all_power_report.rendering.canvas import (
+    FirstPageCanvas,
+)
 from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.first_page import (
     draw_first_page,
+)
+from cndx_corp_batch.domains.generate_all_power_report.rendering.sections.no2_daily_demand import (
+    draw_no2,
 )
 from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
     bounds,
@@ -61,3 +67,42 @@ class No2LayoutTests(unittest.TestCase):
             self.assertIn("最大電力は、23:30〜00:00に\n発生しています", text)
         finally:
             plt.close(fig)
+
+    def test_tied_maxima_are_all_red_and_message_uses_earliest_frame(self):
+        """離れた同率最大枠と全48枠同値の場合も、全て赤にして文言は1件にする。"""
+        for peak_slots in ([20, 28, 47], list(range(48))):
+            with self.subTest(peak_slots=peak_slots):
+                day = pd.DataFrame(
+                    {
+                        "timestamp": pd.date_range("2026-06-01", periods=48, freq="30min"),
+                        "kw": 10.24,
+                    }
+                )
+                day.loc[peak_slots, "kw"] = 10.25
+                page = FirstPageCanvas()
+                try:
+                    with warnings.catch_warnings():
+                        warnings.filterwarnings("ignore", message="Glyph .* missing from font")
+                        draw_no2(page, {"day": day})
+                    bars = page.fig.axes[-1].patches
+                    self.assertEqual(len(bars), 48)
+                    self.assertEqual([bar.get_height() for bar in bars], day.kw.tolist())
+                    self.assertEqual(
+                        [bar.get_facecolor() for bar in bars],
+                        [
+                            to_rgba("#e15759" if i in peak_slots else "#72a3c9")
+                            for i in range(48)
+                        ],
+                    )
+                    messages = [
+                        item.get_text() for item in page.canvas.texts
+                        if item.get_text().startswith("最大電力は、")
+                    ]
+                    start = day.iloc[peak_slots[0]].timestamp
+                    end = start + pd.Timedelta(minutes=30)
+                    self.assertEqual(
+                        messages,
+                        [f"最大電力は、{start:%H:%M}〜{end:%H:%M}に\n発生しています"],
+                    )
+                finally:
+                    plt.close(page.fig)
