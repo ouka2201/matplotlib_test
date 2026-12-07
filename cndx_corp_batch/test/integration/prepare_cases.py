@@ -40,7 +40,6 @@ TABLES = {
     "staff": "m_staff_info",
     "building": "m_building",
     "linked": "t_electricity_data_30min",
-    "co2": "t_co2_summary_report_mng_info",
 }
 SLOTS = tuple(f"t01_30t_syr{i:02}" for i in range(1, 49))
 REPORT_GROUPS = {"full": tuple(range(5, 13)), "zero": tuple(range(13, 21))}
@@ -272,23 +271,17 @@ def _retention(plan, settings):
              create_status="3", linked_date=None)
         _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=point, acquisition_year_month=six)
     if plan["case"] in (3, 4):
-        creation_id = plan["marker"] + "_delete_error"
-        _add(plan, TABLES["co2"], creation_id=creation_id, org_id=settings["org_id"],
-             user_org_id=settings["org_id"], create_status="3", file_name="invalid_delete_target.txt",
-             file_path=str(Path(plan["file_root"], "invalid_delete_target.txt")) if plan["case"] == 3 else None,
-             file_created_at=batch_at - timedelta(hours=24, seconds=1), file_requested_at=batch_at - timedelta(days=2),
-             from_year_month=plan["target_month"].replace("-", ""), to_year_month=plan["target_month"].replace("-", ""))
         if plan["case"] == 3:
-            _recovery_sql(plan, TABLES["co2"], {"creation_id": creation_id, "org_id": settings["org_id"]}, {"file_path": None})
-            plan["notes"].append("現行バッチの5番目のCO2管理処理に、ZIPでない拡張子のパスを持つ期限切れ行を置く。先行するZIP・レポート管理・EP30分値・取込管理の削除後にValueErrorとなり、後続ARVE履歴は残る。ファイル自体は作成しない。recovery.sqlでパスをNULLにして再実行する。")
+            plan["manual_actions"].append("30分値取込管理の削除後、ARVE履歴の削除前に例外を発生させる。")
+            plan["notes"].append("先行する4処理の確定と、後続ARVE履歴の残存を確認する。再実行時は例外を解除する。")
         else:
             expired_path = plan["rows"][TABLES["zip"]][1]["file_path"]
             for key in ("zip", "report", "daily", "import"):
                 plan["rows"][TABLES[key]] = plan["rows"][TABLES[key]][:1]
             plan["files"] = [item for item in plan["files"] if item["path"] != expired_path]
-            plan["notes"].append("先行4処理の期限切れ行・ZIPを削除済み、CO2パスを修正済み、後続ARVE履歴を未削除とした再実行開始状態を用意する。")
+            plan["notes"].append("先行4処理の期限切れ行・ZIPを削除済み、後続ARVE履歴を未削除とした再実行開始状態を用意する。")
     plan["commands"].append(_command("periodic_delete", plan, timestamp=True))
-    plan["notes"].append("保持期間ちょうどの残存行と、期限超過の削除行を用意する。ケース3・4は途中エラーと再実行を再現するため、現行バッチの処理対象であるCO2管理行も使用する。")
+    plan["notes"].append("保持期間ちょうどの残存行と、期限超過の削除行を用意する。")
 
 
 def _link(plan, settings):

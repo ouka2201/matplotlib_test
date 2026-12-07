@@ -28,7 +28,6 @@ TABLES = (
     "t_power_report_mng_info",
     "t_ep_electricity_data_30min",
     "t_30min_import_mng",
-    "t_co2_summary_report_mng_info",
     "t_historical_arve_customer_info",
 )
 
@@ -119,7 +118,6 @@ def prepare(
     old_month_2 = months_before(two_years, 1).strftime("%Y%m")
     old_month_5 = months_before(five_years, 1).strftime("%Y%m")
     old_month_6 = months_before(six_months, 1).strftime("%Y%m")
-    cutoff_24h = batch_at - timedelta(hours=24)
     point_token = str(int(run_id, 16)).zfill(15)
     cases = []
     created_files = []
@@ -129,14 +127,12 @@ def prepare(
                 expired = status == "expired"
                 point = ("99" + point_token + ("1" if expired else "2")).ljust(22, "0")
                 zip_user = folder / f"user_{status}.zip"
-                zip_co2 = folder / f"co2_{status}.zip"
                 month_2 = old_month_2 if expired else two_years.strftime("%Y%m")
                 month_5 = old_month_5 if expired else five_years.strftime("%Y%m")
                 month_6 = old_month_6 if expired else six_months.strftime("%Y%m")
                 day_5 = (
                     five_years - timedelta(days=1) if expired else five_years
                 ).strftime("%Y%m%d")
-                hour_24 = cutoff_24h - timedelta(seconds=1) if expired else cutoff_24h
                 values_by_table = {
                     "t_user_power_report_mng_info": {
                         "file_name": zip_user.name,
@@ -155,13 +151,6 @@ def prepare(
                     "t_30min_import_mng": {
                         "supply_point_number": point,
                         "target_year_month": month_5,
-                    },
-                    "t_co2_summary_report_mng_info": {
-                        "creation_id": f"PD{run_id}{status[0]}",
-                        "org_id": f"PD{run_id[:8]}",
-                        "file_name": zip_co2.name,
-                        "file_path": str(zip_co2),
-                        "file_created_at": hour_24,
                     },
                     "t_historical_arve_customer_info": {
                         "cmn_supplypointspecificnum__c": point,
@@ -202,14 +191,13 @@ def prepare(
                             ),
                         }
                     )
-                for path in (zip_user, zip_co2):
-                    created_files.append(path)
-                    with zipfile.ZipFile(
-                        path, "w", compression=zipfile.ZIP_DEFLATED
-                    ) as archive:
-                        archive.writestr(
-                            "test.txt", f"periodic delete test: {status}\n"
-                        )
+                created_files.append(zip_user)
+                with zipfile.ZipFile(
+                    zip_user, "w", compression=zipfile.ZIP_DEFLATED
+                ) as archive:
+                    archive.writestr(
+                        "test.txt", f"periodic delete test: {status}\n"
+                    )
             manifest = folder / "manifest.json"
             manifest.write_text(
                 json.dumps(

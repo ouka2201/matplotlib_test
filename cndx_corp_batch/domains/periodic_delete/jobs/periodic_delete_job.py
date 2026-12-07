@@ -2,7 +2,7 @@
 
 import os
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import text
@@ -198,14 +198,6 @@ class PeriodicDeleteJob(BaseJob):
             "t_30min_import_mng",
             "target_year_month",
             five_years.strftime("%Y%m"),
-        )
-        # CO2集計レポート管理
-        _delete_zip_rows(
-            self.logger,
-            "t_co2_summary_report_mng_info",
-            ("creation_id", "org_id"),
-            self.batch_at - timedelta(hours=24),
-            "file_created_at",
         )
         # 過去分ARVEお客さま情報
         _delete_old_rows(
