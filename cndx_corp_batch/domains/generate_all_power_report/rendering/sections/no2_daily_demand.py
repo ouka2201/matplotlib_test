@@ -1,11 +1,12 @@
 """バッチ処理内容定義書10／帳票出力項目仕様説明書_No.2：②30分ごとの需要電力の推移。"""
 
 from datetime import timedelta
+from typing import Any
 
 from ..styles import DAILY_BLUE, DAILY_RED
 
 
-def draw_no2(page, series):
+def draw_no2(page: Any, series: Any):
     """No.1で1位になった日の48枠と、ピークの時間帯を描画する。
 
     Args:
@@ -21,7 +22,7 @@ def draw_no2(page, series):
         return
     stamp = day.iloc[0].timestamp
     weekday = "月火水木金土日"[stamp.weekday()]
-    title(2, 133.6, 2, f"30分ごとの需要電力の推移：{stamp:%Y年%m月%d日}（{weekday}）")
+    title(2, 133.6, 2, f"30分ごとの需要電力の推移：{stamp:%Y年%m月%d日}({weekday})")
     text(
         5,
         142,
@@ -33,7 +34,7 @@ def draw_no2(page, series):
     # ここでは再換算せず、No.1の1位と同じ日の48枠をそのまま描く。
     values = day.kw.to_numpy()
     peak = int(values.argmax())
-    # 同率最大の枠をすべて赤にし、説明文には最も早い枠を使う。
+    # 同じ最大値が複数ある場合も、No.1と同じく最も早い枠をピークとして強調する。
     ax.bar(
         range(48),
         values,
