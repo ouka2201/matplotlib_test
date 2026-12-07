@@ -69,7 +69,9 @@ class GenerateAllPowerReportJob(BaseJob):
             return
         # LOOP：コア数分で並列処理する。対象件数より多くのプロセスは作らない。
         available_workers = cpu_workers()
-        configured_workers = int(os.getenv("REPORT_MAX_WORKERS", str(available_workers)))
+        configured_workers = int(
+            os.getenv("REPORT_MAX_WORKERS", str(available_workers))
+        )
         if configured_workers < 1:
             raise ValueError("REPORT_MAX_WORKERS must be at least 1")
         count = min(available_workers, configured_workers, output_count)
@@ -104,7 +106,9 @@ class GenerateAllPowerReportJob(BaseJob):
                                 " ワーカーの初期化ログを確認してください。"
                             ) from exc
                         except Exception as exc:
-                            self.logger.error("タスク %s/%s エラー: %s", i, output_count, exc)
+                            self.logger.error(
+                                "タスク %s/%s エラー: %s", i, output_count, exc
+                            )
             finally:
                 listener.stop()
         self.logger.info("電力見える化レポート一括作成バッチ実行完了。")

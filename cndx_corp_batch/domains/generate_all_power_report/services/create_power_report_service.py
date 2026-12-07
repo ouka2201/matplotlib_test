@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
+from cndx_corp_batch.common.constants import ReportCreatedStatus
 from cndx_corp_batch.common.db import close_db, get_session, init_db
 from cndx_corp_batch.common.query import load_sql_file
 from cndx_corp_batch.common.time import get_current_time
@@ -104,7 +105,7 @@ def execute(row, report_ym):
     update_params = {
         "file_name": file_name,
         "report_created_at": current_time,
-        "create_status": "3",
+        "create_status": ReportCreatedStatus.DONE.value,
         "file_path": str(output),
         "error_message": "",
         "updated_by": get_sysuser(),
@@ -129,7 +130,7 @@ def execute(row, report_ym):
     except NumericConversionError as exc:
         # 処理8・14・22～23／入力項目チェックNo.1～49：PDF作成をスキップし警告を記録する。
         update_params["error_message"] = str(exc)[:100]
-        update_params["create_status"] = "4"
+        update_params["create_status"] = ReportCreatedStatus.WARNING.value
         logger.warning(
             "LMMRCRC0401 %s 主キー=%s 列=%s 供給地点=%s 対象年月=%s",
             exc,
@@ -144,7 +145,7 @@ def execute(row, report_ym):
         update_params["error_message"] = (
             message[:97] + "..." if len(message) > 100 else message
         )
-        update_params["create_status"] = "5"
+        update_params["create_status"] = ReportCreatedStatus.ERROR.value
         logger.exception(
             "レポート作成エラー 供給地点=%s 対象年月=%s",
             supply_point_number,
@@ -155,5 +156,5 @@ def execute(row, report_ym):
     with get_session() as session:
         session.execute(_SQL_QUERIES["update_target"], update_params)
 
-    if update_params["create_status"] == "3":
+    if update_params["create_status"] == ReportCreatedStatus.DONE.value:
         logger.info("%s レポート作成処理完了。", supply_point_number)
