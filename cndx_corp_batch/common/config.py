@@ -97,9 +97,9 @@ def load_config() -> BatchConfig:
         report_month_offset_before=int(os.getenv("REPORT_MONTH_OFFSET_BEFORE", 3)),
         report_month_offset_after=int(os.getenv("REPORT_MONTH_OFFSET_AFTER", 2)),
         # 担当者別ZIPファイル作成
-        final_meter_reading_date=os.getenv("FINAL_METER_READING_DATE", 14),
-        offset_month_1=os.getenv("OFFSET_MONTH_1", 3),
-        offset_month_2=os.getenv("OFFSET_MONTH_2", 2),
+        final_meter_reading_date=int(os.getenv("FINAL_METER_READING_DATE", 14)),
+        offset_month_1=int(os.getenv("OFFSET_MONTH_1", 3)),
+        offset_month_2=int(os.getenv("OFFSET_MONTH_2", 2)),
         user_power_report_file_path=os.getenv("USER_POWER_REPORT_FILE_PATH", ""),
         arve=ApiConfig(
             server_url=os.getenv("TDV_SERVER_URL"),

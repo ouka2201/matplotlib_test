@@ -20,7 +20,7 @@ class GetBatchexecutionDateService:
 
         Returns:
             date: バッチ実行年月日
-            date: バッチ実行日
+            int: バッチ実行日（月内の日）。
         """
 
         today = date.today()

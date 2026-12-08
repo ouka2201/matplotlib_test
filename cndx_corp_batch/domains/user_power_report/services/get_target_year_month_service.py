@@ -14,7 +14,7 @@ class GetTargetYearMonthService:
     def execute(
         self,
         batch_execution_date: date,
-        batch_execution_day: date,
+        batch_execution_day: int,
         final_meter_reading_date: int,
         offset_month_1: int,
         offset_month_2: int,
@@ -23,7 +23,7 @@ class GetTargetYearMonthService:
 
         Args:
             batch_excute_date (date): バッチ実行年月日
-            batch_excute_day (date): バッチ実行日
+            batch_excute_day (int): バッチ実行日（月内の日）。
 
         Returns:
             string: 対象年月
