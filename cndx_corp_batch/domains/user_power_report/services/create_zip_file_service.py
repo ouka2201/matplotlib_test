@@ -11,6 +11,7 @@ from cndx_corp_batch.common.db import get_session
 from cndx_corp_batch.common.query import load_sql_file
 from cndx_corp_batch.common.time import get_current_time
 from cndx_corp_batch.common.utils import get_sysuser
+from cndx_corp_batch.domains.common_services.file_save_service import atomic_output_file
 
 
 class CreateZipFileService:
@@ -198,17 +199,23 @@ class CreateZipFileService:
         # 各zipファイルを作成
         for (zip_name, zip_path), files in zip_groups.items():
             try:
-                # zipファイルのディレクトリが存在しなければ作成
-                os.makedirs(os.path.dirname(zip_path), exist_ok=True)
-                with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-                    for file_info in files:
-                        file_path = file_info["file_path"]
-                        file_name = file_info["file_name"]
-                        zf.write(file_path, arcname=file_name)
+                # 既存ZIPを直接上書きせず、全PDFの格納・権限設定後に確定する。
+                with atomic_output_file(zip_path, suffix=".zip.tmp") as file:
+                    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as zf:
+                        for file_info in files:
+                            file_path = file_info["file_path"]
+                            file_name = file_info["file_name"]
+                            zf.write(file_path, arcname=file_name)
+                            # 古いPDFの0600を、展開後のファイルへ持ち込まない。
+                            entry = zf.infolist()[-1]
+                            if (entry.external_attr >> 16) & 0o777 == 0o600:
+                                entry.external_attr = (
+                                    entry.external_attr & ~(0o777 << 16)
+                                ) | (0o644 << 16)
                 self.logger.info(f"{zip_name} を作成完了: {zip_path}")
             except Exception as e:
                 self.logger.error(f"{zip_name} の作成に失敗: {str(e)}")
-                raise FileNotFoundError
+                raise
         return
 
     def sync_tbl_and_delete_report(
