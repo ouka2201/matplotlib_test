@@ -271,15 +271,21 @@ def _retention(plan, settings):
              create_status="3", linked_date=None)
         _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=point, acquisition_year_month=six)
     if plan["case"] in (3, 4):
+        expired = plan["rows"][TABLES["zip"]][1]
+        error_name = "retention_error.txt"
+        error_path = str(Path(plan["file_root"], error_name)) if plan["case"] == 3 else None
+        error_row = {**expired, "file_name": error_name, "file_path": error_path}
+        plan["rows"][TABLES["zip"]].append(error_row)
+        plan["identifiers"].update(error_zip_file_name=error_name, error_zip_file_path=error_path)
         if plan["case"] == 3:
-            plan["manual_actions"].append("30分値取込管理の削除後、ARVE履歴の削除前に例外を発生させる。")
-            plan["notes"].append("先行する4処理の確定と、後続ARVE履歴の残存を確認する。再実行時は例外を解除する。")
+            keys = ("org_id", "sales_user_name", "target_year_month", "file_name")
+            _recovery_sql(plan, TABLES["zip"], {key: error_row[key] for key in keys}, {"file_path": None})
+            plan["notes"].append("期限切れZIP管理行を1件追加し、file_pathをZIP以外の拡張子（retention_error.txt）にする。実ファイルは作らない。ZIP削除段階でValueErrorとなり異常終了する。正常な期限切れZIP・管理行は削除済み、不正パスの管理行と後続4テーブルは未削除で残る。外部からの例外注入は不要。")
+            plan["notes"].append("recovery.sqlで不正行のfile_pathをNULLにして、同じ実行日時で再実行する。パス未設定の行はファイル操作を省略して管理行だけ削除できる。")
         else:
-            expired_path = plan["rows"][TABLES["zip"]][1]["file_path"]
-            for key in ("zip", "report", "daily", "import"):
-                plan["rows"][TABLES[key]] = plan["rows"][TABLES[key]][:1]
-            plan["files"] = [item for item in plan["files"] if item["path"] != expired_path]
-            plan["notes"].append("先行4処理の期限切れ行・ZIPを削除済み、後続ARVE履歴を未削除とした再実行開始状態を用意する。")
+            plan["rows"][TABLES["zip"]].remove(expired)
+            plan["files"] = [item for item in plan["files"] if item["path"] != expired["file_path"]]
+            plan["notes"].append("正常な期限切れZIP・管理行は削除済み、エラー行のパスはNULLへ修正済み、後続4テーブルは未削除の再実行開始状態を用意する。")
     plan["commands"].append(_command("periodic_delete", plan, timestamp=True))
     plan["notes"].append("保持期間ちょうどの残存行と、期限超過の削除行を用意する。")
 
