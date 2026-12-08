@@ -1,126 +1,32 @@
-2026-12-07 17:15:24,544 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job base.py:78 _log_start [START] job=periodic_delete_job
-2026-12-07 17:15:24,664 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job periodic_delete_job.py:118 _delete_zip_rows t_user_power_report_mng_info: 3件処理
-2026-12-07 17:15:24,697 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job periodic_delete_job.py:143 _delete_old_rows t_power_report_mng_info: 0件削除
-2026-12-07 17:15:24,998 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job periodic_delete_job.py:143 _delete_old_rows t_ep_electricity_data_30min: 0件削除
-2026-12-07 17:15:25,012 INFO BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job periodic_delete_job.py:143 _delete_old_rows t_30min_import_mng: 0件削除
-2026-12-07 17:15:25,014 ERROR BLMMRCRDELETE run:505db0d0-712b-4945-96e7-6b02c9b1537b job:periodic_delete_job base.py:89 _log_error [ERROR] job=periodic_delete_job elapsed=0.47s error=(psycopg2.errors.UndefinedTable) relation "db_corp.t_co2_summary_report_mng_info" does not exist
-LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
-                                                   ^
-
-[SQL: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_summary_report_mng_info WHERE file_created_at < %(cutoff)s  ORDER BY creation_id, org_id LIMIT %(limit)s]
-[parameters: {'cutoff': datetime.datetime(2026, 12, 6, 17, 15, 24, 544871), 'limit': 1000}]
-(Background on this error at: https://sqlalche.me/e/20/f405)
-Traceback (most recent call last):
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
-    self.dialect.do_execute(
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
-    cursor.execute(statement, parameters)
-psycopg2.errors.UndefinedTable: relation "db_corp.t_co2_summary_report_mng_info" does not exist
-LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
-                                                   ^
-
-
-The above exception was the direct cause of the following exception:
-
+2026-12-08 15:44:25,642 INFO BLMMRCRZIPCREATE run:f1fac257-9284-4077-adf1-200bdec3c754 job:user_power_report_Jobs base.py:78 _log_start [START] job=user_power_report_Jobs
+2026-12-08 15:44:25,642 INFO BLMMRCRZIPCREATE run:f1fac257-9284-4077-adf1-200bdec3c754 job:user_power_report_Jobs user_power_report_Jobs.py:35 execute 担当者別zipファイル作成バッチ実行開始。
+2026-12-08 15:44:25,642 INFO BLMMRCRZIPCREATE run:f1fac257-9284-4077-adf1-200bdec3c754 job:user_power_report_Jobs get_batch_execution_date_service.py:35 execute バッチ実行年月日取得完了:2026-12-08
+2026-12-08 15:44:25,642 ERROR BLMMRCRZIPCREATE run:f1fac257-9284-4077-adf1-200bdec3c754 job:user_power_report_Jobs base.py:89 _log_error [ERROR] job=user_power_report_Jobs elapsed=0.00s error='<=' not supported between instances of 'int' and 'str'
 Traceback (most recent call last):
   File "/app/cndx_corp_batch/jobs/base.py", line 57, in run
     result = self.execute(*args, **kwargs)
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/app/cndx_corp_batch/domains/periodic_delete/jobs/periodic_delete_job.py", line 203, in execute
-    _delete_zip_rows(
-  File "/app/cndx_corp_batch/domains/periodic_delete/jobs/periodic_delete_job.py", line 112, in _delete_zip_rows
-    rows = session.execute(query, params).mappings().all()
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2362, in execute
-    return self._execute_internal(
-           ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2256, in _execute_internal
-    result = conn.execute(
-             ^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1418, in execute
-    return meth(
-           ^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 515, in _execute_on_connection
-    return connection._execute_clauseelement(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1640, in _execute_clauseelement
-    ret = self._execute_context(
-          ^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1846, in _execute_context
-    return self._exec_single_context(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1986, in _exec_single_context
-    self._handle_dbapi_exception(
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2355, in _handle_dbapi_exception
-    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
-    self.dialect.do_execute(
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
-    cursor.execute(statement, parameters)
-sqlalchemy.exc.ProgrammingError: (psycopg2.errors.UndefinedTable) relation "db_corp.t_co2_summary_report_mng_info" does not exist
-LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
-                                                   ^
-
-[SQL: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_summary_report_mng_info WHERE file_created_at < %(cutoff)s  ORDER BY creation_id, org_id LIMIT %(limit)s]
-[parameters: {'cutoff': datetime.datetime(2026, 12, 6, 17, 15, 24, 544871), 'limit': 1000}]
-(Background on this error at: https://sqlalche.me/e/20/f405)
+  File "/app/cndx_corp_batch/domains/user_power_report/jobs/user_power_report_Jobs.py", line 43, in execute
+    target_year_month = self.get_target_year_month_service.execute(
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/user_power_report/services/get_target_year_month_service.py", line 33, in execute
+    if batch_execution_day <= final_meter_reading_date:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: '<=' not supported between instances of 'int' and 'str'
 --- Logging error ---
 Traceback (most recent call last):
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
-    self.dialect.do_execute(
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
-    cursor.execute(statement, parameters)
-psycopg2.errors.UndefinedTable: relation "db_corp.t_co2_summary_report_mng_info" does not exist
-LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
-                                                   ^
-
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/app/cndx_corp_batch/entrypoints/periodic_delete.py", line 40, in main
-    PeriodicDeleteJob(context, batch_at).run()
+  File "/app/cndx_corp_batch/entrypoints/user_power_report.py", line 31, in main
+    UserPowerReportJob(context, args.batch_date).run()
   File "/app/cndx_corp_batch/jobs/base.py", line 57, in run
     result = self.execute(*args, **kwargs)
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/app/cndx_corp_batch/domains/periodic_delete/jobs/periodic_delete_job.py", line 203, in execute
-    _delete_zip_rows(
-  File "/app/cndx_corp_batch/domains/periodic_delete/jobs/periodic_delete_job.py", line 112, in _delete_zip_rows
-    rows = session.execute(query, params).mappings().all()
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2362, in execute
-    return self._execute_internal(
-           ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2256, in _execute_internal
-    result = conn.execute(
-             ^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1418, in execute
-    return meth(
-           ^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 515, in _execute_on_connection
-    return connection._execute_clauseelement(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1640, in _execute_clauseelement
-    ret = self._execute_context(
-          ^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1846, in _execute_context
-    return self._exec_single_context(
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1986, in _exec_single_context
-    self._handle_dbapi_exception(
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2355, in _handle_dbapi_exception
-    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
-    self.dialect.do_execute(
-  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
-    cursor.execute(statement, parameters)
-sqlalchemy.exc.ProgrammingError: (psycopg2.errors.UndefinedTable) relation "db_corp.t_co2_summary_report_mng_info" does not exist
-LINE 1: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_sum...
-                                                   ^
-
-[SQL: SELECT creation_id, org_id, file_path FROM db_corp.t_co2_summary_report_mng_info WHERE file_created_at < %(cutoff)s  ORDER BY creation_id, org_id LIMIT %(limit)s]
-[parameters: {'cutoff': datetime.datetime(2026, 12, 6, 17, 15, 24, 544871), 'limit': 1000}]
-(Background on this error at: https://sqlalche.me/e/20/f405)
+  File "/app/cndx_corp_batch/domains/user_power_report/jobs/user_power_report_Jobs.py", line 43, in execute
+    target_year_month = self.get_target_year_month_service.execute(
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/user_power_report/services/get_target_year_month_service.py", line 33, in execute
+    if batch_execution_day <= final_meter_reading_date:
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: '<=' not supported between instances of 'int' and 'str'
 
 During handling of the above exception, another exception occurred:
 
@@ -154,9 +60,9 @@ ValueError: Formatting field not found in record: 'job_name'
 Call stack:
   File "<frozen runpy>", line 198, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/app/cndx_corp_batch/entrypoints/periodic_delete.py", line 48, in <module>
+  File "/app/cndx_corp_batch/entrypoints/user_power_report.py", line 39, in <module>
     sys.exit(main())
-  File "/app/cndx_corp_batch/entrypoints/periodic_delete.py", line 43, in main
-    context.logger.exception("定期削除バッチに失敗しました。")
-Message: '定期削除バッチに失敗しました。'
+  File "/app/cndx_corp_batch/entrypoints/user_power_report.py", line 34, in main
+    context.logger.exception(f"担当者別zip化バッチに失敗しました。{e}")
+Message: "担当者別zip化バッチに失敗しました。'<=' not supported between instances of 'int' and 'str'"
 Arguments: ()
