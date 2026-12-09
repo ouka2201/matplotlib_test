@@ -151,7 +151,7 @@ class PeriodicDeleteJob(BaseJob):
 
         Args:
             context: DB接続とログ出力に使うバッチコンテキスト。
-            batch_at: 保持期間を計算する基準日時。
+            batch_at: バッチ実行日時。2か月前を保持期間の計算基準にする。
 
         Raises:
             TypeError: 基準日時がdatetimeでない場合。
@@ -164,11 +164,13 @@ class PeriodicDeleteJob(BaseJob):
     def execute(self) -> None:
         """設計書の処理順で期限切れのデータを物理削除する。
 
+        データの対象年月の遅れを考慮し、実行日時の2か月前を基準にする。
         境界日時または境界年月と同じ値のデータは削除しない。
         """
-        two_years = months_before(self.batch_at, 24)
-        five_years = months_before(self.batch_at, 60)
-        six_months = months_before(self.batch_at, 6)
+        reference_at = months_before(self.batch_at, 2)
+        two_years = months_before(reference_at, 24)
+        five_years = months_before(reference_at, 60)
+        six_months = months_before(reference_at, 6)
 
         # 担当者別電力見える化レポート管理情報
         _delete_zip_rows(

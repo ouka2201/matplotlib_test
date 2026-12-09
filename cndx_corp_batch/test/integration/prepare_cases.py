@@ -249,15 +249,16 @@ def _handover(plan, settings):
 
 
 def _retention(plan, settings):
+    from ...domains.periodic_delete.jobs.periodic_delete_job import months_before
+
     batch_at = plan["batch_at"]
+    reference_at = months_before(batch_at, 2)
     for i, expired in enumerate((False,) if plan["case"] == 1 else (False, True)):
         point = _point(plan, i)
-        two = _month(batch_at, -24 - int(expired)).strftime("%Y%m")
-        five = _month(batch_at, -60 - int(expired)).strftime("%Y%m")
-        six = _month(batch_at, -6 - int(expired)).strftime("%Y%m")
-        from ...domains.periodic_delete.jobs.periodic_delete_job import months_before
-
-        day = months_before(batch_at, 60) - timedelta(days=int(expired))
+        two = _month(reference_at, -24 - int(expired)).strftime("%Y%m")
+        five = _month(reference_at, -60 - int(expired)).strftime("%Y%m")
+        six = _month(reference_at, -6 - int(expired)).strftime("%Y%m")
+        day = months_before(reference_at, 60) - timedelta(days=int(expired))
         name = f"retention_{i}.zip"
         _add(plan, TABLES["zip"], org_id=settings["org_id"],
              user_org_name=settings["org_name"], sales_user_name=f"IT担当{plan['start_id']}",
@@ -287,7 +288,7 @@ def _retention(plan, settings):
             plan["files"] = [item for item in plan["files"] if item["path"] != expired["file_path"]]
             plan["notes"].append("正常な期限切れZIP・管理行は削除済み、エラー行のパスはNULLへ修正済み、後続4テーブルは未削除の再実行開始状態を用意する。")
     plan["commands"].append(_command("periodic_delete", plan, timestamp=True))
-    plan["notes"].append("保持期間ちょうどの残存行と、期限超過の削除行を用意する。")
+    plan["notes"].append("バッチ実行日時の2か月前を基準に、保持期間ちょうどの残存行と、期限超過の削除行を用意する。")
 
 
 def _link(plan, settings):

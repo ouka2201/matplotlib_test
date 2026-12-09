@@ -112,9 +112,10 @@ def prepare(
     run_id = uuid.uuid4().hex[:12]
     folder = output_dir.resolve() / f"periodic_delete_{run_id}"
     folder.mkdir(parents=True, exist_ok=False)
-    two_years = months_before(batch_at, 24)
-    five_years = months_before(batch_at, 60)
-    six_months = months_before(batch_at, 6)
+    reference_at = months_before(batch_at, 2)
+    two_years = months_before(reference_at, 24)
+    five_years = months_before(reference_at, 60)
+    six_months = months_before(reference_at, 6)
     old_month_2 = months_before(two_years, 1).strftime("%Y%m")
     old_month_5 = months_before(five_years, 1).strftime("%Y%m")
     old_month_6 = months_before(six_months, 1).strftime("%Y%m")
