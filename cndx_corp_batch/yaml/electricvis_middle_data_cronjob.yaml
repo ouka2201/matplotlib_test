@@ -1,9 +1,10 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: electricvis_middle_data
+  name: electricvis-middle-data
 spec:
   schedule: "0 12-21 * * *"
+  timeZone: Asia/Tokyo
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 5
@@ -20,12 +21,17 @@ spec:
             - name: batch
               image: data.ts.tdh.tepcube.jp:10140/cndx_corp_step3_maint/cndx-corp-batch:0.1
               imagePullPolicy: IfNotPresent
-              workingDir: /app/cndx_corp_batch
+              workingDir: /app
               command:
-                - python
-                - -m
-                - entrypoints.import_30min_cust
+                - /bin/sh
+                - -ec
+              args:
+                - |
+                  python -m cndx_corp_batch.entrypoints.import_30min_cust
+                  BATCH_NAME=BLMMVMVBUILDING python -m cndx_corp_batch.entrypoints.link_customer_30min
               env:
+                - name: PYTHONPATH
+                  value: /app
                 - name: TZ
                   value: Asia/Tokyo
                 - name: BATCH_NAME
