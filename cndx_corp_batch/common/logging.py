@@ -62,7 +62,8 @@ def setup_logging(batch_id: str, batch_name: str):
         "%(asctime)s %(levelname)s %(batch_name)s "
         "run:%(batch_id)s job:%(job_name)s "
         "%(filename)s:%(lineno)d %(funcName)s "
-        "%(message)s"
+        "%(message)s",
+        defaults={"job_name": "-"},
     )
 
     # stdout のみ
