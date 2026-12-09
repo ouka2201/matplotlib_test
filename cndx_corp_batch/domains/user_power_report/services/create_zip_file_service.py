@@ -290,7 +290,7 @@ class CreateZipFileService:
             except Exception as e:
                 session.rollback()
                 self.logger.error(f"commit error:{e}")
-                raise DatabaseError
+                raise DatabaseError(str(e)) from e
 
     def update_zip_flag(
         self,
@@ -320,7 +320,7 @@ class CreateZipFileService:
         except Exception as e:
             session.rollback()
             self.logger.error(f"t_power_report_mng_info Update error:{e}")
-            raise DatabaseError
+            raise DatabaseError(str(e)) from e
 
     def insert_zip_info(
         self,
@@ -370,7 +370,7 @@ class CreateZipFileService:
         except Exception as e:
             session.rollback()
             self.logger.error(f"t_user_power_report_mng_info Insert error:{e}")
-            raise DatabaseError
+            raise DatabaseError(str(e)) from e
 
     def delete_original_file(
         self,
