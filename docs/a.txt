@@ -1,8 +1,4 @@
-k162239@DESKTOP-S8QNVVC:/mnt/c/workspace/cndx_step4/cndx_corp_batch$ kubectl logs test-handover-run-8mzn4 -n cndx-corp-step4
-2026-12-09 15:54:42,394 INFO BLMMGMGHANDOVER run:a7278835-8fbb-4e7c-a188-7a81e4957cce job:sales_user_handover_job base.py:78 _log_start [START] job=sales_user_handover_job
-2026-12-09 15:54:42,450 INFO BLMMGMGHANDOVER run:a7278835-8fbb-4e7c-a188-7a81e4957cce job:sales_user_handover_job sales_user_handover_job.py:74 execute 担当者引継ぎ対象取得完了。件数=3
-2026-12-09 15:54:42,512 ERROR BLMMGMGHANDOVER run:a7278835-8fbb-4e7c-a188-7a81e4957cce job:sales_user_handover_job sales_user_handover_job.py:148 _process_target 建物マスタに引継元データがないため登録エラーにしました。法人番号=0980980980980
-2026-12-09 15:54:42,534 ERROR BLMMGMGHANDOVER run:a7278835-8fbb-4e7c-a188-7a81e4957cce job:sales_user_handover_job sales_user_handover_job.py:148 _process_target 建物マスタに引継元データがないため登録エラーにしました。法人番号=2400000000002
-2026-12-09 15:54:42,540 ERROR BLMMGMGHANDOVER run:a7278835-8fbb-4e7c-a188-7a81e4957cce job:sales_user_handover_job sales_user_handover_job.py:148 _process_target 建物マスタに引継元データがないため登録エラーにしました。法人番号=2400000000022
-2026-12-09 15:54:42,543 INFO BLMMGMGHANDOVER run:a7278835-8fbb-4e7c-a188-7a81e4957cce job:sales_user_handover_job sales_user_handover_job.py:81 execute 担当者引継ぎ実行バッチ完了。処理件数=3
-2026-12-09 15:54:42,543 INFO BLMMGMGHANDOVER run:a7278835-8fbb-4e7c-a188-7a81e4957cce job:sales_user_handover_job base.py:82 _log_success [SUCCESS] job=sales_user_handover_job elapsed=0.15s
+corporate_number	handover_schedule_date	handover_status	handover_from_org_id	handover_to_org_id	building
+0980980980980	20270101	3	BNK1234004	BNK1234003	0
+2400000000002	20270101	3	BNK1234004	BNK1234003	0
+2400000000022	20270101	3	BNK1234004	BNK1234003	0
