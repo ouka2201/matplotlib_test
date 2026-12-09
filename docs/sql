@@ -1,0 +1,17 @@
+SELECT
+    h.corporate_number,
+    h.handover_schedule_date,
+    h.handover_status,
+    h.handover_from_org_id,
+    h.handover_to_org_id,
+    CASE WHEN EXISTS (
+        SELECT 1
+        FROM db_corp.m_building AS b
+        WHERE b.corporate_number = h.corporate_number
+          AND b.agreement_org = h.handover_from_org_id
+    ) THEN 1 ELSE 0 END AS building
+FROM db_corp.t_sales_user_handover_info AS h
+WHERE h.corporate_number IN (
+    '0980980980980', '2400000000002', '2400000000022'
+)
+ORDER BY h.handover_schedule_date, h.insert_datetime;
