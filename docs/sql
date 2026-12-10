@@ -1,17 +1,30 @@
-SELECT
-    h.corporate_number,
-    h.handover_schedule_date,
-    h.handover_status,
-    h.handover_from_org_id,
-    h.handover_to_org_id,
-    CASE WHEN EXISTS (
-        SELECT 1
-        FROM db_corp.m_building AS b
-        WHERE b.corporate_number = h.corporate_number
-          AND b.agreement_org = h.handover_from_org_id
-    ) THEN 1 ELSE 0 END AS building
-FROM db_corp.t_sales_user_handover_info AS h
-WHERE h.corporate_number IN (
-    '0980980980980', '2400000000002', '2400000000022'
+WITH params AS (
+    SELECT
+        '202610' AS target_year_month,
+        '202611' AS historical_year_month
 )
-ORDER BY h.handover_schedule_date, h.insert_datetime;
+SELECT
+    a.cmn_supplypointspecificnum__c AS supply_point_number,
+    a.created_by AS arve_created_by,
+    p.target_year_month,
+    m.create_status,
+    m.created_by AS management_created_by,
+    CASE
+        WHEN m.supply_point_number IS NULL
+            THEN '対象年月の管理行なし'
+        ELSE '管理状態が3以外（NULLを含む）'
+    END AS reason
+FROM db_corp.t_arve_customer_info a
+CROSS JOIN params p
+LEFT JOIN db_corp.t_30min_import_mng m
+    ON m.supply_point_number = a.cmn_supplypointspecificnum__c
+   AND m.target_year_month = p.target_year_month
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM db_corp.t_historical_arve_customer_info h
+    WHERE h.cmn_supplypointspecificnum__c
+              = a.cmn_supplypointspecificnum__c
+      AND h.acquisition_year_month = p.historical_year_month
+)
+AND m.create_status IS DISTINCT FROM '3'
+ORDER BY a.cmn_supplypointspecificnum__c;
