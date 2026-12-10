@@ -83,6 +83,8 @@ class Import30minCustJob(BaseJob):
             -1,
             0,
         )
+        if isinstance(self.execPeriod, datetime):
+            self.execPeriod = self.execPeriod.date()
 
         self.get_arve_job = GetArveLatestCreatedAtJob(context)
         self.get_historical_arve_job = GetHistoricalArveLatestCreatedAtJob(context)
@@ -169,7 +171,7 @@ class Import30minCustJob(BaseJob):
         self.logger.info(f"execPeriod:{self.execPeriod}")
 
         if ep_latest_create_at is not None:
-            if ep_latest_create_at.date() < self.execPeriod.date():
+            if ep_latest_create_at.date() < self.execPeriod:
                 self.delete_ep_job.execute()
 
         self._regular_ep_data()
