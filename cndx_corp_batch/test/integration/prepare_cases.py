@@ -118,7 +118,7 @@ def file_bytes(item):
         for row in item["rows"]:
             writer.writerow([row["t01_kyo_ctn_tok_no"], "確報", row["t01_get_ymd"], 0, 0, 0, 0, 0]
                             + [row[slot] for slot in SLOTS])
-        return buffer.getvalue().encode("cp932")
+        return buffer.getvalue().encode("utf-8")
     content = _pdf_bytes(item["label"])
     if item["kind"] == "pdf":
         return content
@@ -363,7 +363,7 @@ def _link(plan, settings, *, batch_only=False):
         item["sha256"] = hashlib.sha256(file_bytes(item)).hexdigest()
         plan["files"].append(item)
         plan["manual_actions"].append("まず連携バッチでARVE項目の上書きを確認し、その後、画面から同じ供給地点・取得日の30分値をアップロードしてARVE3項目が空白になることを確認する。")
-        plan["notes"].append("upload_30min.csvはShift_JISの供給地点番号形式。現行アップロード実装のorg_idはTEP固定のため、ケース2のorg_idはTEPを使用する。")
+        plan["notes"].append("upload_30min.csvは画面の読込に合わせたUTF-8（BOMなし）の供給地点番号形式。現行アップロード実装のorg_idはTEP固定のため、ケース2のorg_idはTEPを使用する。")
     plan["commands"].append(_command("link_customer_30min", plan))
     if not batch_only:
         plan["notes"].append("EP管理者でログインする。ユーザー・組織・同意ルートは検証環境の既存マスタを使用し、org_id・user_idを設定する。")
@@ -624,7 +624,9 @@ def execute_plan(engine, plan, settings, *, reset=False, cleanup=False):
                 if old is not None:
                     if not (reset or cleanup):
                         raise ValueError(f"入力ファイルが既に存在します: {path}")
-                    if hashlib.sha256(old).hexdigest() != item["sha256"]:
+                    # 旧版のShift_JIS CSVも、内容が生成予定のCSVと完全一致する場合だけ移行できる。
+                    legacy_csv = item["kind"] == "csv" and old == file_bytes(item).decode("utf-8").encode("cp932")
+                    if hashlib.sha256(old).hexdigest() != item["sha256"] and not legacy_csv:
                         raise ValueError(f"入力ファイルが変更されているため停止します: {path}")
                 backups[path] = old
             result = apply_plan(connection, plan, settings, reset=reset, cleanup=cleanup)
