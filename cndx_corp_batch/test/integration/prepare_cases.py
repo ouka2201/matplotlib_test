@@ -530,15 +530,25 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     else:
         primary = settings["rep_org_id"]
         comparison = settings["comparison_org_id"]
-        if primary == comparison:
-            raise ValueError("検索の比較用にrep_org_idとcomparison_org_idは別の組織を指定してください")
-        _zip_inputs(plan, {**settings, "org_id": primary, "org_name": settings["rep_org_name"]})
-        _zip_inputs(plan, {**settings, "org_id": comparison,
-                           "org_name": settings["comparison_org_name"]}, group=10)
-        plan["identifiers"].update(search_org_id=primary, comparison_org_id=comparison)
+        # 旧2社の識別キーを維持し、追加地点も次ケースの開始番号（+30）より前に収める。
+        organizations = [
+            (primary, settings["rep_org_name"], 0),
+            ("REPKAY", "ケイウッドエナジーソリューション株式会社", 2),
+            ("REPPER", "パーソルマーケティング株式会社", 4),
+            (comparison, settings["comparison_org_name"], 10),
+            ("REPVED", "ヴェーダエナジーソリューション株式会社", 6),
+        ]
+        org_ids = [org for org, _, _ in organizations]
+        if len(set(org_ids)) != len(org_ids):
+            raise ValueError("検索対象REPはそれぞれ別の組織を指定してください")
+        for org, name, group in organizations:
+            _zip_inputs(plan, {**settings, "org_id": org, "org_name": name}, group=group)
+        plan["identifiers"].update(search_org_id=primary, comparison_org_id=comparison,
+                                   search_org_ids=org_ids)
         plan["commands"].append(_command("user_power_report", plan))
         plan["manual_actions"].append("先にZIP作成バッチを実行し、その生成結果を画面で検索・ダウンロードする。ログインは既存のEP管理者（ケース7）またはREP管理者（ケース8）を使う。")
-        plan["notes"].append("検索対象REP（rep_org_id/rep_org_name、既定REPITM）と別組織の比較用REP（comparison_org_id/comparison_org_name、既定REPSEK）に加入・未加入を各1件置く。組織検索で他組織のZIPが混入しないことも確認する。受領マスタの有効REPは6社で仕様書の5社と異なる。プルダウンは実環境で確認する。")
+        plan["manual_actions"].append("ケース7はEP画面で5社を順に選択し、各社のZIP2件を検索・ダウンロードする。ケース8は各社のREP管理者でログインし、自社のZIP2件だけが表示され、ダウンロードできることを確認する。")
+        plan["notes"].append("REPITM・REPKAY・REPPER・REPSEK・REPVEDの5社（REPITM/REPSEKは設定で変更可）に加入・未加入PDFを各1件、計10件置く。ZIP作成後は各社2件、計10件。組織検索で他組織のZIPが混入しないことも確認する。受領マスタにはREPKEYではなくREPKAYが登録されている。プルダウンは実環境で確認する。")
     if suite in ("KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 4:
         plan["notes"].append("ケース4は再実行開始時の状態を準備する。ケース3からの実際の失敗履歴も確認する場合は、ケース3を実行後にrecovery.sqlで原因だけを取り除き、reset・再投入をせず同じケース3のバッチを再実行する。")
     return plan
