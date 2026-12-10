@@ -1,4 +1,5 @@
--- KT1-4-01 / 2・3・4：A（30分値・顧客情報取込）が全処理空振りになるか確認する。
+-- KT1-4-01 / 2・3・4、および1の--link-only：A前半が全処理空振りになるか確認する。
+-- KT1-4-02 / 1・2の前半確認にも使用できる。その場合case_numberは空文字にする。
 -- PostgreSQL用。バッチと同じ接続先で、BEGINからCOMMITまでまとめて実行する。
 -- 業務テーブルは参照のみ。設定はこのトランザクション内だけで有効。
 -- 起動前と3バッチ終了後に実行し、結果を保存して比較する。
@@ -11,7 +12,7 @@ SET LOCAL kt_check.report_month_offset_before = '3';  -- REPORT_MONTH_OFFSET_BEF
 SET LOCAL kt_check.report_month_offset_after = '2';   -- REPORT_MONTH_OFFSET_AFTER
 SET LOCAL kt_check.arve_cust_month_offset_before = '2'; -- ARVE_CUST_MONTH_OFFSET_BEFORE
 SET LOCAL kt_check.arve_cust_month_offset_after = '1';  -- ARVE_CUST_MONTH_OFFSET_AFTER
-SET LOCAL kt_check.case_number = '2'; -- 明細表示用：2 / 3 / 4。空文字なら全ケース・他データも表示。
+SET LOCAL kt_check.case_number = '2'; -- 明細表示用：2 / 3 / 4。1の--link-onlyでは空文字にして全明細を表示。
 
 -- 1. 総合判定。ケース番号による絞り込みは行わず、実バッチと同じ全体を確認する。
 -- arve_noop / contract_noop / regular_noop / new_noop がすべてtrueならPASS。
