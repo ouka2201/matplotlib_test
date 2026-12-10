@@ -13,6 +13,8 @@ from pathlib import Path
 from sqlalchemy import MetaData, String, Table, column, create_engine, literal, select, table as sql_table
 from sqlalchemy.dialects import postgresql
 
+from cndx_corp_batch.common.time import calc_offset_month
+
 from ..insert_link_customer_30min_data import (
     SeedOptions as LinkOptions,
     _daily_rows,
@@ -291,7 +293,7 @@ def _retention(plan, settings):
     plan["notes"].append("バッチ実行日時の2か月前を基準に、保持期間ちょうどの残存行と、期限超過の削除行を用意する。")
 
 
-def _link(plan, settings):
+def _link(plan, settings, *, batch_only=False):
     number = plan["case"]
     serial = plan["start_id"]
     point = _point(plan, 0)
@@ -324,7 +326,7 @@ def _link(plan, settings):
              agreement_category=building["agreement_category"], org_id=org,
              user_id=settings["user_id"], consent_receipt_date="20260101", delete_flg=False)
     plan["rows"][TABLES["linked"]] = []
-    if number in (1, 2, 6):
+    if not batch_only and number in (1, 2, 6):
         upper = {key: {k.upper(): v for k, v in row.items()} for key, row in values.items()}
         for day in daily:
             row = {k.lower(): v for k, v in _existing_linked(upper, {k.upper(): v for k, v in day.items()}).items()}
@@ -363,7 +365,8 @@ def _link(plan, settings):
         plan["manual_actions"].append("まず連携バッチでARVE項目の上書きを確認し、その後、画面から同じ供給地点・取得日の30分値をアップロードしてARVE3項目が空白になることを確認する。")
         plan["notes"].append("upload_30min.csvはShift_JISの供給地点番号形式。現行アップロード実装のorg_idはTEP固定のため、ケース2のorg_idはTEPを使用する。")
     plan["commands"].append(_command("link_customer_30min", plan))
-    plan["notes"].append("EP管理者でログインする。ユーザー・組織・同意ルートは検証環境の既存マスタを使用し、org_id・user_idを設定する。")
+    if not batch_only:
+        plan["notes"].append("EP管理者でログインする。ユーザー・組織・同意ルートは検証環境の既存マスタを使用し、org_id・user_idを設定する。")
 
 
 def _command(entrypoint, plan, timestamp=False):
@@ -371,7 +374,32 @@ def _command(entrypoint, plan, timestamp=False):
     return f"python -m cndx_corp_batch.entrypoints.{entrypoint} --batch-date {when}"
 
 
-def _parallel(plan, settings):
+def _prepare_import_noop(plan, settings):
+    point = plan["identifiers"]["supply_point_number"]
+    _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=point,
+         acquisition_year_month=_month(plan["batch_date"], 1).strftime("%Y%m"))
+    # 1～14日起動も含め、既存の古い契約電力が全件削除されるのを防ぐ。
+    delete_before = calc_offset_month(plan["batch_date"], settings.get("cut_off_day", 15), -1, 0)
+    _add(plan, TABLES["contract"], qsqb_dcis2_spl_pt_spc_no=point, qsqb_dcis2_hvpw_ctrt=1600,
+         created_at=datetime.combine(delete_before, datetime.min.time()))
+    plan["commands"].insert(0, _command("import_30min_cust", plan))
+    plan["notes"].append("A前半のARVE再取込は未来月の履歴、契約電力削除は削除判定日以上のcreated_at、通常・新規EP取込は管理状態3で抑止する。投入時に全ARVE地点の取込対象残存を検査し、残っていれば登録をロールバックする。")
+    plan["notes"].append("CronJobは--batch-dateを渡さず実際のJST起動日を使う。準備の--batch-dateはその起動日に合わせ、起動前にcheck_kt1_4_01_a_noop.sqlで全体PASSを確認する。明細のcase_numberは空文字にする。")
+
+
+def _parallel(plan, settings, *, link_only=False):
+    if link_only:
+        _link(plan, settings, batch_only=True)
+        point = plan["identifiers"]["supply_point_number"]
+        _prepare_import_noop(plan, settings)
+        # 取込完了管理を置いてもBへ流れないよう、対象月の管理行を先に置く。
+        _report_row(plan, point, 0, status="4", zip_flg=True)
+        plan["commands"].extend(_command(name, plan) for name in ("generate_all_power_report", "user_power_report"))
+        plan["notes"].append("electricvis_middle_data_cronjob.yamlの起動順で、A前半は起動して空振りし、A後半だけが紐付け処理を行う。API通信・画面操作は不要。")
+        plan["notes"].append("取込完了・未紐付けの1地点と対象月の日別EP30分値を準備する。連携後は生データが日数分登録され、linked_dateが設定される。")
+        plan["notes"].append("B/Cはケース1どおり空振り。対象地点のレポート管理を状態4・ZIP化済扱いにして、実行順序に依存せず除外する。他ケースの対象行は別途除外する。")
+        plan["notes"].append("元仕様のA前半によるARVE・契約電力・EP30分値の取込更新は未検証となる。前半の空振りと後半の紐付け、B/Cの空振りを確認する。")
+        return
     number = plan["case"]
     if number in (1, 2, 3):
         _reports(plan, settings, group=0)
@@ -401,7 +429,7 @@ def _parallel(plan, settings):
     plan["notes"].append("3コマンドはCronJobで同時起動する。厳密な空振りの再現には対象取得のタイミング制御が必要。DBには対象ケース以外の対象行を置かない。")
 
 
-def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("output/integration")):
+def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("output/integration"), link_only=False):
     settings = {**DEFAULT_SETTINGS, **(settings or {})}
     settings["identifiers"] = {**DEFAULT_SETTINGS["identifiers"], **(settings.get("identifiers") or {})}
     catalog = load_catalog()
@@ -410,6 +438,8 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     if str(case) not in {str(row["number"]) for row in catalog[suite]["cases"]}:
         raise ValueError(f"{suite}のケース番号が不正です: {case}")
     number = int(case)
+    if link_only and (suite != "KT1-4-01" or number != 1):
+        raise ValueError("--link-onlyはKT1-4-01のケース1専用です")
     batch_at = batch_at or datetime(2026, 12, 10 if suite in ("KT1-3-03", "KT1-3-04") and number == 1 else 16, 2)
     if not isinstance(batch_at, datetime) or batch_at.tzinfo is not None:
         raise ValueError("batch-dateはタイムゾーンなしの日時を指定してください")
@@ -439,6 +469,10 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
             "REPORT_MONTH_OFFSET_AFTER": str(settings.get("report_month_offset_after", 2)),
         },
     }
+    if link_only:
+        # 通常ケース1との識別キー・所有者・計画出力の衝突を避ける。
+        plan.update(execution_mode="link_only", marker=marker + "_link_only", start_id=start_id + 20,
+                    file_root=str((Path(output_dir) / f"{suite}_{number}_link_only" / "files").resolve()))
     plan["environment"]["REPORT_OUTPUT_DIR"] = str(Path(plan["file_root"]).parent / "generated_reports")
     plan["environment"]["USER_POWER_REPORT_FILE_PATH"] = str(Path(plan["file_root"]).parent / "generated_zips")
     plan["notes"].append("バッチ側のDB接続設定は準備PGとは別。commandsは参考であり自動実行しない。environmentの対象年月設定もバッチ側へ合わせる。")
@@ -487,9 +521,12 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     elif suite == "KT1-3-06":
         _retention(plan, settings)
     elif suite == "KT1-4-01":
-        _parallel(plan, settings)
+        _parallel(plan, settings, link_only=link_only)
     elif number <= 6:
         _link(plan, settings)
+        if number in (1, 2):
+            _prepare_import_noop(plan, settings)
+            plan["notes"].append("electricvis_middle_data_cronjob.yamlの前半は空振りし、後半で既存生データのARVE3項目を上書きする。ケース2のアップロードCSVと画面操作は従来どおり用意する。")
     else:
         primary = settings["rep_org_id"]
         comparison = settings["comparison_org_id"]
@@ -558,6 +595,19 @@ def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
     if not cleanup:
         for table, row, condition in prepared:
             connection.execute(table.insert(), row)
+        if plan.get("execution_mode") == "link_only" or (plan["suite"] == "KT1-4-02" and plan["case"] in (1, 2)):
+            customer = tables[TABLES["customer"]]
+            management = tables[TABLES["import"]]
+            completed = select(management.c.supply_point_number).where(
+                management.c.supply_point_number == customer.c.cmn_supplypointspecificnum__c,
+                management.c.target_year_month == plan["target_month"].replace("-", ""),
+                management.c.create_status == "3",
+            ).exists()
+            remaining = connection.execute(select(customer.c.cmn_supplypointspecificnum__c)
+                                           .where(~completed).limit(10)).scalars().all()
+            if remaining:
+                raise ValueError("A前半のEP取込対象が残っています。既存ARVE地点の対象年月の取込完了管理を確認してください: "
+                                 + ", ".join(remaining))
     return {name: len(rows) for name, rows in plan["rows"].items()}
 
 
@@ -603,6 +653,7 @@ def main(suite=None, argv=None):
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--case", type=int, help="Excelのケース番号")
     target.add_argument("--group", choices=tuple(REPORT_GROUPS), help="KT1-3-03の共通データ: full=5～12、zero=13～20")
+    parser.add_argument("--link-only", action="store_true", help="KT1-4-01/1：CronJobのA前半を空振り、後半の顧客・30分値連携だけを実処理にする")
     parser.add_argument("--db-config", type=Path)
     parser.add_argument("--batch-date", type=datetime.fromisoformat, help="実行日時。既定2026-12-16T02:00:00、日付範囲外のケース1は12月10日")
     parser.add_argument("--output-dir", type=Path, default=Path("output/integration"))
@@ -628,7 +679,8 @@ def main(suite=None, argv=None):
         parser.error("--applyには--db-configが必要です")
     settings = json.loads(args.db_config.read_text(encoding="utf-8-sig")) if args.db_config else {}
     try:
-        options = {"batch_at": args.batch_date, "settings": settings, "output_dir": args.output_dir}
+        options = {"batch_at": args.batch_date, "settings": settings, "output_dir": args.output_dir,
+                   "link_only": args.link_only}
         plan = build_group_plan(args.group, **options) if args.group else build_plan(suite, args.case, **options)
         folder = Path(plan["file_root"]).parent
         folder.mkdir(parents=True, exist_ok=True)
