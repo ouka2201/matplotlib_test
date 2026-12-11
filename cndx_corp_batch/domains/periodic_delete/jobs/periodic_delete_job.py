@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlalchemy import text
 
 from cndx_corp_batch.common.db import get_session
+from cndx_corp_batch.common.time import calc_offset_month
 from cndx_corp_batch.jobs.base import BaseJob
 
 PAGE_SIZE = 1000
@@ -151,7 +152,7 @@ class PeriodicDeleteJob(BaseJob):
 
         Args:
             context: DB接続とログ出力に使うバッチコンテキスト。
-            batch_at: バッチ実行日時。2か月前を保持期間の計算基準にする。
+            batch_at: バッチ実行日時。設定された切替日と月数で計算基準を補正する。
 
         Raises:
             TypeError: 基準日時がdatetimeでない場合。
@@ -164,10 +165,15 @@ class PeriodicDeleteJob(BaseJob):
     def execute(self) -> None:
         """設計書の処理順で期限切れのデータを物理削除する。
 
-        データの対象年月の遅れを考慮し、実行日時の2か月前を基準にする。
+        取込・レポート作成と同じ切替日と月数で対象の基準日時を決める。
         境界日時または境界年月と同じ値のデータは削除しない。
         """
-        reference_at = months_before(self.batch_at, 2)
+        reference_at = calc_offset_month(
+            self.batch_at,
+            self.context.config.cut_off_day,
+            self.context.config.report_month_offset_before,
+            self.context.config.report_month_offset_after,
+        )
         two_years = months_before(reference_at, 24)
         five_years = months_before(reference_at, 60)
         six_months = months_before(reference_at, 6)

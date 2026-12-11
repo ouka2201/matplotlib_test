@@ -18,6 +18,8 @@ from sqlalchemy import (
     create_engine,
 )
 
+from cndx_corp_batch.common.config import BatchConfig
+from cndx_corp_batch.common.time import calc_offset_month
 from cndx_corp_batch.domains.periodic_delete.jobs.periodic_delete_job import (
     months_before,
 )
@@ -86,7 +88,8 @@ def _required_values(table, values: dict, batch_at: datetime) -> dict:
 
 
 def prepare(
-    engine, output_dir: Path, batch_at: datetime, schema: str | None = "db_corp"
+    engine, output_dir: Path, batch_at: datetime, schema: str | None = "db_corp",
+    *, config: BatchConfig,
 ) -> Path:
     """期限切れと境界値の行をDBに登録し、対応するZIPを作る。
 
@@ -95,6 +98,7 @@ def prepare(
         output_dir: ZIPとマニフェストを格納する親ディレクトリ。
         batch_at: 定期削除バッチに渡す基準日時。
         schema: テスト対象のスキーマ名。SQLiteの単体テストでは省略する。
+        config: 対象の基準日時を決める切替日と月数の設定。
 
     Returns:
         作成したマニフェストの絶対パス。
@@ -112,7 +116,10 @@ def prepare(
     run_id = uuid.uuid4().hex[:12]
     folder = output_dir.resolve() / f"periodic_delete_{run_id}"
     folder.mkdir(parents=True, exist_ok=False)
-    reference_at = months_before(batch_at, 2)
+    reference_at = calc_offset_month(
+        batch_at, config.cut_off_day,
+        config.report_month_offset_before, config.report_month_offset_after,
+    )
     two_years = months_before(reference_at, 24)
     five_years = months_before(reference_at, 60)
     six_months = months_before(reference_at, 6)
@@ -245,7 +252,9 @@ class PreparePeriodicDeleteDataJob(BaseJob):
         """
         engine = create_engine(self.context.config.db_url)
         try:
-            manifest = prepare(engine, self.output_dir, self.batch_at)
+            manifest = prepare(
+                engine, self.output_dir, self.batch_at, config=self.context.config
+            )
             self.logger.info(
                 "定期削除のテストデータを作成しました。manifest=%s", manifest
             )
