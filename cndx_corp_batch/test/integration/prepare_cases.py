@@ -254,7 +254,11 @@ def _retention(plan, settings):
     from ...domains.periodic_delete.jobs.periodic_delete_job import months_before
 
     batch_at = plan["batch_at"]
-    reference_at = months_before(batch_at, 2)
+    reference_at = calc_offset_month(
+        batch_at, settings.get("cut_off_day", 15),
+        settings.get("report_month_offset_before", 3),
+        settings.get("report_month_offset_after", 2),
+    )
     for i, expired in enumerate((False,) if plan["case"] == 1 else (False, True)):
         point = _point(plan, i)
         two = _month(reference_at, -24 - int(expired)).strftime("%Y%m")
@@ -290,7 +294,7 @@ def _retention(plan, settings):
             plan["files"] = [item for item in plan["files"] if item["path"] != expired["file_path"]]
             plan["notes"].append("正常な期限切れZIP・管理行は削除済み、エラー行のパスはNULLへ修正済み、後続4テーブルは未削除の再実行開始状態を用意する。")
     plan["commands"].append(_command("periodic_delete", plan, timestamp=True))
-    plan["notes"].append("バッチ実行日時の2か月前を基準に、保持期間ちょうどの残存行と、期限超過の削除行を用意する。")
+    plan["notes"].append("切替日と前後の月数設定で補正した実行日時を基準に、保持期間ちょうどの残存行と、期限超過の削除行を用意する。")
 
 
 def _link(plan, settings, *, batch_only=False):
