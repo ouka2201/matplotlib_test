@@ -115,9 +115,11 @@ class SalesUserHandoverJob(BaseJob):
         try:
             with get_session() as session:
                 if self._source_staff_exists(session, params):
-                    if params["handover_from_user_id"] != params[
-                        "handover_to_user_id"
-                    ] and self._destination_staff_exists(session, params):
+                    same_staff = (
+                        params["handover_from_org_id"] == params["handover_to_org_id"]
+                        and params["handover_from_user_id"] == params["handover_to_user_id"]
+                    )
+                    if not same_staff and self._destination_staff_exists(session, params):
                         session.execute(self.delete_source_staff, params)
                         self.logger.info(
                             "引継先担当者が登録済みのため引継元担当者を削除しました。"
