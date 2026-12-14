@@ -1,0 +1,2 @@
+cmn_supplypointspecificnum__c,cmn_businesstype__c,cmn_oldcustomernum__c,cmn_demandlocationaddress__c,cmn_linkedsourcecontractitem__c,cmn_contractenddate2__c,cmn_contractstatus__c,cmn_demandlocationfullname_ref__c,cmn_salescontactaccount__c,cmn_user_performanceaccountabilityrep__c,recordtypeid,status__c,org_id,user_org_name,created_by,created_at
+0310112000199999900002,2：高圧,0019999990000200,東京都テスト区,,2028-03-31,契約中,ＫＴ通常２,ミドル,パーソルマーケティング-営業マン01,,,REPPER,パーソルマーケティング,KT3-1-01,2026-09-15 12:00:00
