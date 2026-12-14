@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from cndx_corp_batch.domains.generate_all_power_report.services import pdf_service
+from cndx_corp_batch.domains.common_services import file_save_service
 
 
 def test_new_pdf_is_shared_only_after_writing(tmp_path, monkeypatch):
@@ -75,7 +76,7 @@ def test_permission_or_replace_failure_keeps_original_and_cleans_temporary(tmp_p
 def test_partial_write_failure_keeps_original_and_cleans_temporary(tmp_path, monkeypatch):
     output = tmp_path / "report.pdf"
     output.write_bytes(b"%PDF-old")
-    factory = pdf_service.NamedTemporaryFile
+    factory = file_save_service.NamedTemporaryFile
 
     @contextmanager
     def failed_file(*args, **kwargs):
@@ -89,7 +90,7 @@ def test_partial_write_failure_keeps_original_and_cleans_temporary(tmp_path, mon
             file.write = partial_write
             yield file
 
-    monkeypatch.setattr(pdf_service, "NamedTemporaryFile", failed_file)
+    monkeypatch.setattr(file_save_service, "NamedTemporaryFile", failed_file)
     with pytest.raises(OSError, match="write failed"):
         pdf_service.save_pdf(b"%PDF-new", output)
     assert output.read_bytes() == b"%PDF-old"

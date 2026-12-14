@@ -93,3 +93,13 @@ def test_worker_count_is_limited_by_target_count(monkeypatch, worker_limit, expe
         job.execute()
     listener.return_value.start.assert_called_once()
     listener.return_value.stop.assert_called_once()
+
+
+@pytest.mark.parametrize("limit", ["0", "-1"])
+def test_invalid_worker_limit_is_rejected(monkeypatch, limit):
+    job = GenerateAllPowerReportJob(context(), date(2026, 5, 15))
+    job.register_report_job.execute = Mock()
+    job.get_report_target_job.execute = Mock(return_value=["one"])
+    monkeypatch.setenv("REPORT_MAX_WORKERS", limit)
+    with pytest.raises(ValueError, match="REPORT_MAX_WORKERS must be at least 1"):
+        job.execute()

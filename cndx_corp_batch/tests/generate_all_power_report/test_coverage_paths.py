@@ -344,3 +344,76 @@ def test_no5_long_labels_are_scaled():
         draw_no5(page, series, {"contract_kw": 1})
     finally:
         plt.close(page.fig)
+
+
+def test_close_before_worker_initialization(monkeypatch):
+    close_db = Mock()
+    monkeypatch.setattr(worker_module, "_report_service", None)
+    monkeypatch.setattr(worker_module, "close_db", close_db)
+    worker_module.close_worker()
+    close_db.assert_called_once_with()
+
+
+def test_row_without_column_mapping_returns_none():
+    assert query_result_service.row_to_dict((1, 2)) is None
+
+
+def test_footer_wrap_preserves_blank_lines_and_uses_minimum_font():
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.sections.no3_footer import (
+        draw_no3,
+    )
+
+    page = Mock()
+    canvas = page.canvas
+    canvas.get_window_extent.return_value.width = 281
+    renderer = canvas.figure.canvas.get_renderer.return_value
+    renderer.get_text_width_height_descent.return_value = (40, 10, 0)
+    draw_no3(page, {"notes": "abc\n\nd\ne"})
+    calls = canvas.text.call_args_list
+    assert [call.args[2] for call in calls] == ["ab", "c", "d", "e"]
+    assert all(call.kwargs["fontsize"] == 5.5 for call in calls)
+    y = [call.args[1] for call in calls]
+    assert y[2] - y[1] == pytest.approx(2 * (y[1] - y[0]))
+
+
+def test_label_hidden_when_ellipsis_does_not_fit():
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.styles import fit_label
+
+    renderer = Mock()
+    renderer.get_text_width_height_descent.return_value = (10, 1, 0)
+    assert fit_label("abc", 5, renderer, None) == ""
+
+
+def test_contract_shrinks_name_but_rejects_oversized_customer_number():
+    page = Mock()
+    page.canvas.get_window_extent.return_value.width = 281
+    name, address, number, power = [Mock() for _ in range(4)]
+    for item, width in zip((name, address, number, power), (120, 50, 200, 50)):
+        item.get_window_extent.return_value.width = width
+        item.get_fontsize.return_value = 7.7
+    page.canvas.text.side_effect = [
+        Mock(), Mock(), name, Mock(), address, Mock(), number, Mock(), power,
+    ]
+    with pytest.raises(ValueError, match="契約情報が長すぎます"):
+        draw_no0(page, dict(customer_name="A", address="B", customer_number="1", contract_kw=1))
+    name.set_fontsize.assert_called_once_with(pytest.approx(7.7 * 103.97 / 120 * 0.98))
+    number.set_text.assert_not_called()
+
+
+def test_second_page_note_fits_at_minimum_size_and_grid_can_be_disabled(monkeypatch):
+    page = SecondPageCanvas()
+    try:
+        item = Mock()
+        item.get_fontsize.return_value = 7.1
+        item.get_window_extent.side_effect = [
+            Mock(width=130, height=10), Mock(width=100, height=10)
+        ]
+        monkeypatch.setattr(page, "text", Mock(return_value=item))
+        width = 4 + 100 * 281 / page.canvas.get_window_extent().width
+        page.note(1, 1, width, 20, ["note"])
+        item.set_fontsize.assert_called_once_with(5.5)
+        item.set_va.assert_called_once_with("center")
+        ax = page.axes(10, 10, 50, 50, "kW", grid=False)
+        assert not any(line.get_visible() for line in ax.get_ygridlines())
+    finally:
+        plt.close(page.fig)

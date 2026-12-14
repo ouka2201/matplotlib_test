@@ -60,3 +60,20 @@ def test_quality_count_and_unit_are_validated():
         expand_daily_rows(invalid, "202606", "0001", quality_columns=["MISSING"])
     with pytest.raises(ValueError, match="value_unit"):
         expand_daily_rows(rows()[:1], "202606", "0001", value_unit="MW")
+
+
+def test_zero_quality_counts_allow_all_slots():
+    records = [{**rows()[0], "MISSING": "0", "INVALID": 0}]
+    frame = expand_daily_rows(
+        records, "202606", "0001", quality_columns=["missing", "invalid"]
+    )
+    assert frame.kw.tolist() == [3.0] * 48
+
+
+def test_bulk_conversion_error_is_preserved_when_individual_slots_are_valid(monkeypatch):
+    def fail_conversion(*args, **kwargs):
+        raise TypeError("bulk conversion failed")
+
+    monkeypatch.setattr(pd.DataFrame, "apply", fail_conversion)
+    with pytest.raises(TypeError, match="bulk conversion failed"):
+        expand_daily_rows(rows()[:2], "202606", "0001")
