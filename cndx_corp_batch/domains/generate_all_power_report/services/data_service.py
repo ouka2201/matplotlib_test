@@ -123,7 +123,7 @@ def most_common_labels(counts: Any, names: Any) -> Any:
         names (dict): countsのindexをキー、表示名を値とする辞書。
 
     Returns:
-        str: 最多の区分名。欄幅での省略は描画時に行う。
+        str: 最多の区分名すべて。コメントの表示件数は描画時に制限する。
     """
     leaders = counts.index[counts == counts.max()]
     return " ".join(names[key] for key in leaders)

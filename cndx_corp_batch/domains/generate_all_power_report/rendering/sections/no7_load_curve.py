@@ -14,6 +14,7 @@ from ..styles import (
     TOP_RED,
     format_number,
 )
+from .no3_footer import draw_notes
 
 
 def draw_no7(page: Any, s: Any, context: Any):
@@ -90,7 +91,7 @@ def draw_no7(page: Any, s: Any, context: Any):
     ax.tick_params(axis="x", pad=2)
     for x, color, label in (
         (170, LOAD_ORANGE, "8-12時 / 13-18時"),
-        (201, TOP_BLUE, "その他"),
+        (188, TOP_BLUE, "その他"),
     ):
         page.canvas.add_patch(
             Rectangle((x, 116.3), 1.5, 1.5, facecolor=color, edgecolor="none")
@@ -138,5 +139,5 @@ def draw_no7(page: Any, s: Any, context: Any):
         advice=True,
     )
     # 帳票No.7 項番10：最大電力・使用電力量説明。No.3 項番2と共通の固定文を使う。
-    text(197.0, 179.6, DEFAULT_NOTES, size=5.5, linespacing=1.4)
-    text(278, 190.5, "発行元：東京電力エナジーパートナー株式会社", size=5.3, ha="right")
+    draw_notes(page.canvas, DEFAULT_NOTES, 197.0, 179.6, 81, 9, (5.5,))
+    text(278, 190.5, "発行元：©東京電力エナジーパートナー株式会社", size=5.3, ha="right")

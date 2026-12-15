@@ -146,7 +146,8 @@ class No7LoadTests(unittest.TestCase):
                     "特に太陽光発電システムの導入が効果的です" in item for item in texts
                 )
             )
-            self.assertIn(DEFAULT_NOTES.replace("\n", ""), [item.replace("\n", "") for item in texts])
-            self.assertIn("発行元：東京電力エナジーパートナー株式会社", texts)
+            self.assertIn(DEFAULT_NOTES.replace("\n", ""), "".join(texts))
+            self.assertIn("発行元：©東京電力エナジーパートナー株式会社", texts)
+            self.assertTrue(any("大きな順に並べた" in item for item in texts))
         finally:
             plt.close(fig)

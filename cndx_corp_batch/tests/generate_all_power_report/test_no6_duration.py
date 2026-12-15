@@ -88,7 +88,7 @@ class No6DurationTests(unittest.TestCase):
             self.assertEqual(series[key].sum(), 50)
 
     def test_same_count_features_keep_all_leaders_in_display_order(self):
-        """同率の件数を3件に制限せず、欄幅での省略を描画処理に任せる。"""
+        """集計では同率の全件を保持し、コメントの3件制限は描画時に行う。"""
         counts = pd.Series([5, 5, 1, 5, 5], index=[23, 0, 1, 2, 3])
         self.assertEqual(
             most_common_labels(counts, {i: f"{i:02d}時" for i in counts.index}),

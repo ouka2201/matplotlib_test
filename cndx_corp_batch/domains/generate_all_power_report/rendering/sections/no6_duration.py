@@ -4,7 +4,6 @@ from datetime import timedelta
 from typing import Any
 
 import numpy as np
-from matplotlib.font_manager import FontProperties
 from matplotlib.patches import Rectangle
 from matplotlib.ticker import MaxNLocator
 
@@ -14,8 +13,6 @@ from ..styles import (
     TITLE,
     TOP_BLUE,
     TOP_RED,
-    WIDTH,
-    fit_label,
     format_number,
 )
 
@@ -81,7 +78,7 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
     text(
         6,
         8,
-        f"30分ごとの需要電力［kW］{frames:,}コマを大きい順に並べたものです（48コマ/日×{days}日={frames:,}コマ）",
+        f"30分ごとの需要電力［kW］{frames:,}コマを大きな順に並べたものです（48コマ/日×{days}日={frames:,}コマ）",
         size=7,
     )
     if not context.get("has_full_year", True):
@@ -229,22 +226,17 @@ def draw_no6(page: Any, s: Any, context: Any) -> Any:
                     ha="center",
                     color=BLACK,
                 )
+    # STEP3の各文言シートはINDEX()の1〜3件を表示する。グラフの集計対象は変えない。
     feature_lines = [
         f"{top_label}を見ると、以下の特徴があります",
-        f"月別で多いのは{context['top_month']}",
-        f"曜日別で多いのは{context['top_weekdays']}",
-        f"時間帯別で多いのは{context['top_hours']}",
     ]
-    # 件数では制限せず、STEP3の固定幅欄と同じく区分の途中で切らずに末尾省略する。
-    renderer = page.fig.canvas.get_renderer()
-    properties = FontProperties(size=7.1)
-    feature_lines = [
-        fit_label(
-            line, 51 / WIDTH * page.fig.bbox.width, renderer,
-            properties, " …", whole_words=True,
-        )
-        for line in feature_lines
-    ]
+    for label, key in (
+        ("月別", "top_month"),
+        ("曜日別", "top_weekdays"),
+        ("時間帯別", "top_hours"),
+    ):
+        leaders = " ".join(context[key].split()[:3])
+        feature_lines.append(f"{label}で多いのは{leaders}")
     note(
         169.0,
         74.0,

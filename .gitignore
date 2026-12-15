@@ -8,3 +8,4 @@ outputs/
 .pytest_cache/
 htmlcov/
 .pytest_tmp/
+/tmp

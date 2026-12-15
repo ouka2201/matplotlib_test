@@ -105,15 +105,18 @@ def draw_no3(page, config):
         aspect="auto",
     )
 
-    x, y, width, height = 56.3, 183.8, 83.1, 9
     value = str(config.get("notes", DEFAULT_NOTES))
+    draw_notes(canvas, value, 56.3, 183.8, 83.1, 9, (5.7, 5.6, 5.5))
+
+
+def draw_notes(canvas, value, x, y, width, height, sizes):
+    """両ページの注記を指定領域に合わせ、料金算定期間の注意書きだけを太字にする。"""
     start = value.find(EMPHASIS)
     fig = canvas.figure
-    fig.canvas.draw()
     renderer = fig.canvas.get_renderer()
     px_per_mm = canvas.get_window_extent(renderer).width / 281
     # 項番2「最大電力・使用電力量説明」：固定文を左揃えで配置する。文字幅は描画処理で調整する。
-    for size in (5.7, 5.6, 5.5):
+    for size in sizes:
         props = {
             bold: font_manager.FontProperties(
                 family=rcParams["font.family"],
