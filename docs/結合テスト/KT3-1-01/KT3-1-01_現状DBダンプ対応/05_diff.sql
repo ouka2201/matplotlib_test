@@ -1,7 +1,12 @@
--- ダンプ取得時と今回の地点別件数を比較。差がなく、エラーもなければ0行。
+-- EP想定は12月15日のCSVで確認した地点別件数。EP退避表は使用しない。
 WITH prev AS (
-    SELECT t01_kyo_ctn_tok_no AS p, count(*) AS days
-    FROM kt3101_bak_20261015.t_ep_electricity_data_30min GROUP BY 1
+    SELECT cmn_supplypointspecificnum__c AS p,
+           CASE WHEN cmn_supplypointspecificnum__c IN ('0310112000199999900001','0310112000199999900002')
+                THEN 365 ELSE 31 END AS days
+    FROM kt3101_bak_20261015.t_arve_customer_info
+    WHERE cmn_supplypointspecificnum__c NOT IN (
+        '0310112000199999900101','0310112000199999900102','0310112000199999900202',
+        '0310112000199999900208','0310112000199999900210')
 ), curr AS (
     SELECT t01_kyo_ctn_tok_no AS p, count(*) AS days
     FROM db_corp.t_ep_electricity_data_30min GROUP BY 1
@@ -15,7 +20,7 @@ WITH prev AS (
 SELECT x.p AS "地点", a.cmn_supplypointspecificnum__c IS NOT NULL AS "前回ARVE",
        b.cmn_supplypointspecificnum__c IS NOT NULL AS "今回ARVE",
        q.qsqb_dcis2_spl_pt_spc_no IS NOT NULL AS "前回契約", r.qsqb_dcis2_spl_pt_spc_no IS NOT NULL AS "今回契約",
-       coalesce(prev.days,0) AS "前回EP", coalesce(curr.days,0) AS "今回EP",
+       coalesce(prev.days,0) AS "EP想定", coalesce(curr.days,0) AS "今回EP",
        m.create_status, m.error_message, m.linked_error_message
 FROM points x
 LEFT JOIN prev ON prev.p=x.p

@@ -1,4 +1,5 @@
--- 専用KT DBのみ。全文を単一のDO文として実行。6表退避と初期化は同一トランザクション。
+-- 注意：EP30分値は退避せず全件TRUNCATE。コミット後は99で復元できません。
+-- 専用KT DBのみ。全文を単一のDO文として実行。5表退避と初期化は同一トランザクション。
 DO $kt3101$
 DECLARE
   mismatch text;
@@ -14,12 +15,18 @@ BEGIN
              db_corp.t_electricity_data_30min IN ACCESS EXCLUSIVE MODE NOWAIT;
   LOCK TABLE db_corp.m_building, db_corp.m_corporate_basic IN SHARE MODE NOWAIT;
   SELECT string_agg(item, ', ' ORDER BY n) INTO mismatch
-  FROM (VALUES
+  FROM (
+    SELECT count(*) AS total,
+           count(*) FILTER (WHERE t01_kyo_ctn_tok_no IN ('0310112000199999900001','0310112000199999900002')
+                            AND t01_get_ymd BETWEEN '20250901' AND '20260831') AS normal_days,
+           count(*) FILTER (WHERE t01_get_ymd BETWEEN '20260801' AND '20260831') AS august
+    FROM db_corp.t_ep_electricity_data_30min
+  ) ep CROSS JOIN LATERAL (VALUES
     (1, 't_arve_customer_info', 49997, (SELECT count(*) FROM db_corp.t_arve_customer_info)),
     (2, 't_historical_arve_customer_info', 91759, (SELECT count(*) FROM db_corp.t_historical_arve_customer_info)),
     (3, 't_30min_import_mng', 49997, (SELECT count(*) FROM db_corp.t_30min_import_mng)),
     (4, 't_ep_contracted_power', 49991, (SELECT count(*) FROM db_corp.t_ep_contracted_power)),
-    (5, 't_ep_electricity_data_30min', 1550420, (SELECT count(*) FROM db_corp.t_ep_electricity_data_30min)),
+    (5, 't_ep_electricity_data_30min', 1550420, ep.total),
     (6, 't_electricity_data_30min', 40486, (SELECT count(*) FROM db_corp.t_electricity_data_30min)),
     (7, '8月履歴', 49995, (SELECT count(*) FROM db_corp.t_historical_arve_customer_info WHERE acquisition_year_month='202608')),
     (8, '9月履歴', 41764, (SELECT count(*) FROM db_corp.t_historical_arve_customer_info WHERE acquisition_year_month='202609')),
@@ -36,8 +43,8 @@ BEGIN
        ON a.cmn_supplypointspecificnum__c=b.supply_point_number WHERE NOT b.delete_flg)),
     (15, '正常系の8月連携先', 62, (SELECT count(*) FROM db_corp.t_electricity_data_30min WHERE supply_point_number IN ('0310112000199999900001','0310112000199999900002') AND acquisition_date BETWEEN '20260801' AND '20260831')),
     (16, '正常系の契約', 0, (SELECT count(*) FROM db_corp.t_ep_contracted_power WHERE qsqb_dcis2_spl_pt_spc_no IN ('0310112000199999900001','0310112000199999900002'))),
-    (17, '正常系のEP日数', 730, (SELECT count(*) FROM db_corp.t_ep_electricity_data_30min WHERE t01_kyo_ctn_tok_no IN ('0310112000199999900001','0310112000199999900002') AND t01_get_ymd BETWEEN '20250901' AND '20260831')),
-    (18, '8月EP日数', 1549752, (SELECT count(*) FROM db_corp.t_ep_electricity_data_30min WHERE t01_get_ymd BETWEEN '20260801' AND '20260831'))
+    (17, '正常系のEP日数', 730, ep.normal_days),
+    (18, '8月EP日数', 1549752, ep.august)
   ) AS checks(n,item,expected,actual) WHERE expected<>actual;
   IF mismatch IS NOT NULL THEN
     RAISE EXCEPTION 'ダンプとの差異あり。中止項目 %', mismatch;
@@ -60,10 +67,6 @@ BEGIN
   CREATE TABLE kt3101_bak_20261015.t_ep_contracted_power AS TABLE db_corp.t_ep_contracted_power;
   IF (SELECT count(*) FROM kt3101_bak_20261015.t_ep_contracted_power) <> 49991 THEN
     RAISE EXCEPTION 't_ep_contracted_power 退避件数不一致';
-  END IF;
-  CREATE TABLE kt3101_bak_20261015.t_ep_electricity_data_30min AS TABLE db_corp.t_ep_electricity_data_30min;
-  IF (SELECT count(*) FROM kt3101_bak_20261015.t_ep_electricity_data_30min) <> 1550420 THEN
-    RAISE EXCEPTION 't_ep_electricity_data_30min 退避件数不一致';
   END IF;
   CREATE TABLE kt3101_bak_20261015.t_electricity_data_30min AS TABLE db_corp.t_electricity_data_30min;
   IF (SELECT count(*) FROM kt3101_bak_20261015.t_electricity_data_30min) <> 40486 THEN
