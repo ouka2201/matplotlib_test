@@ -1,7 +1,12 @@
+import json
 import os
+import shutil
+import subprocess
+import tempfile
 import zipfile
 from collections import defaultdict
 from datetime import date
+from pathlib import Path
 
 from psycopg2 import DatabaseError
 from sqlalchemy import text
@@ -27,12 +32,16 @@ class CreateZipFileService:
         zip_users_list: list,
         target_year_month: str,
         user_power_report_file_path: str,
+        zip_password: str,
+        max_files_per_call: int,
     ):
         """zip化実行
         Args:
             zip_users_list (list): zip化対象リスト
             target_year_month (str): 対象年月
             user_power_report_file_path (str): ZIPファイル格納パス
+            zip_password (str): ZIPパスワード
+            max_files_per_call (int): 1回に追加するPDFの上限
         """
         sales_user_dict = self.create_dict_by_sales_user_name(zip_users_list)
         # sales_user_nameごとにループ
@@ -44,7 +53,7 @@ class CreateZipFileService:
                 target_year_month,
                 user_power_report_file_path,
             )
-            self.create_zip_files(zip_files_info)
+            self.create_zip_files(zip_files_info, zip_password, max_files_per_call)
             # 担当者別電力見える化レポート管理情報TBLにINSERT、電力見える化レポートを削除
             self.sync_tbl_and_delete_report(zip_files_info, target_year_month)
 
@@ -186,32 +195,47 @@ class CreateZipFileService:
 
         return zip_info_list
 
-    def create_zip_files(self, zip_files_info):
-        """zip_files_infoの情報に基づいてzipファイルを作成
-        Args:
-            zip_files_info (list): ZIP化ファイル情報
-        """
-        # zip_name, zip_pathごとにファイル情報をグループ化
+    def create_zip_files(self, zip_files_info, zip_password: str, max_files_per_call: int):
+        """担当者別ZIPを暗号化し、作成する。"""
+
+        password = json.dumps(zip_password, ensure_ascii=False)
+        env = {**os.environ, "ZIPOPT": f"-P {password}"}
         zip_groups = defaultdict(list)
         for item in zip_files_info:
-            key = (item["zip_name"], item["zip_path"])
-            zip_groups[key].append(item["info"])
-        # 各zipファイルを作成
+            zip_groups[item["zip_name"], item["zip_path"]].append(item["info"])
+
         for (zip_name, zip_path), files in zip_groups.items():
             try:
-                # 既存ZIPを直接上書きせず、全PDFの格納・権限設定後に確定する。
-                with atomic_output_file(zip_path, suffix=".zip.tmp") as file:
-                    with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as zf:
-                        for file_info in files:
-                            file_path = file_info["file_path"]
-                            file_name = file_info["file_name"]
-                            zf.write(file_path, arcname=file_name)
-                            # 古いPDFの0600を、展開後のファイルへ持ち込まない。
-                            entry = zf.infolist()[-1]
-                            if (entry.external_attr >> 16) & 0o777 == 0o600:
-                                entry.external_attr = (
-                                    entry.external_attr & ~(0o777 << 16)
-                                ) | (0o644 << 16)
+                with tempfile.TemporaryDirectory() as work:
+                    archive = Path(work) / "reports.zip"
+                    names = set()
+                    for start in range(0, len(files), max_files_per_call):
+                        paths = []
+                        for item in files[start : start + max_files_per_call]:
+                            name = item["file_name"]
+                            names.add(name)
+                            pdf = Path(work) / name
+                            shutil.copy2(item["file_path"], pdf)
+                            if pdf.stat().st_mode & 0o777 == 0o600:
+                                pdf.chmod(0o644)
+                            paths.append(f"./{name}")
+
+                        # -m で格納済みの一時コピーだけを削除する。
+                        subprocess.run(
+                            ["zip", "-q", "-j", "-MM", "-m", archive.name, *paths],
+                            cwd=work, env=env, capture_output=True, check=True,
+                        )
+
+                    with zipfile.ZipFile(archive, metadata_encoding="utf-8") as zf:
+                        if set(zf.namelist()) != names or any(
+                            not entry.flag_bits & 1 for entry in zf.infolist()
+                        ):
+                            raise RuntimeError("ZIP内のPDF名または暗号化状態が不正です")
+                    with (
+                        atomic_output_file(zip_path, suffix=".zip.tmp") as file,
+                        archive.open("rb") as source,
+                    ):
+                        shutil.copyfileobj(source, file)
                 self.logger.info(f"{zip_name} を作成完了: {zip_path}")
             except Exception as e:
                 self.logger.error(f"{zip_name} の作成に失敗: {str(e)}")
