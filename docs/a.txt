@@ -1,68 +1,361 @@
-営業マン01_202608_2.zip の作成に失敗: unsupported operand type(s) for /: ‘PosixPath’ and ‘NoneType’
-2026-12-16 18:00:21,856 ERROR BLMMRCRZIPCREATE run:da929a24-3d80-41e4-89e0-8469642440d9 job:user_power_report_Jobs base.py:89 _log_error [ERROR] job=user_power_report_Jobs elapsed=10.91s error=unsupported operand type(s) for /: ‘PosixPath’ and ‘NoneType’
-Traceback (most recent call last):
-File “/app/cndx_corp_batch/jobs/base.py”, line 57, in run
-result = self.execute(args, *kwargs)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-File “/app/cndx_corp_batch/domains/user_power_report/jobs/user_power_report_Jobs.py”, line 56, in execute
-self.create_zip_file_service.execute(
-File “/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py”, line 56, in execute
-self.create_zip_files(zip_files_info, zip_password, max_files_per_call)
-File “/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py”, line 219, in create_zip_files
-pdf = Path(work) / name
-^
-TypeError: unsupported operand type(s) for /: ‘PosixPath’ and ‘NoneType’
-— Logging error —
-Traceback (most recent call last):
-File “/app/cndx_corp_batch/entrypoints/user_power_report.py”, line 31, in main
-UserPowerReportJob(context, args.batch_date).run()
-File “/app/cndx_corp_batch/jobs/base.py”, line 57, in run
-result = self.execute(args, *kwargs)
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-File “/app/cndx_corp_batch/domains/user_power_report/jobs/user_power_report_Jobs.py”, line 56, in execute
-self.create_zip_file_service.execute(
-File “/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py”, line 56, in execute
-self.create_zip_files(zip_files_info, zip_password, max_files_per_call)
-File “/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py”, line 219, in create_zip_files
-pdf = Path(work) / name
-^
-TypeError: unsupported operand type(s) for /: ‘PosixPath’ and ‘NoneType’
+(.venv) PS C:\STEP4\cndx_corp_batch> pytest -cov=generate_all_power_report --cov-report=term-missing --cov-report=html
+================================================================================ test session starts ================================================================================
+platform win32 -- Python 3.12.0, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\STEP4\cndx_corp_batch
+configfile: ov=generate_all_power_report
+plugins: anyio-4.15.1, cov-6.3.0, env-1.7.1, html-4.2.0, metadata-3.1.1, postgresql-9.1.0
+collected 73 items / 29 errors                                                                                                                                                       
 
-During handling of the above exception, another exception occurred:
+====================================================================================== ERRORS =======================================================================================
+___________________________________________________________________ ERROR collecting test/test_cn_karte_report.py ___________________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\test\test_cn_karte_report.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test\test_cn_karte_report.py:4: in <module>
+    from cndx_corp_batch.common.config import load_config
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+___________________________________________________________________ ERROR collecting test/test_elec_vis_report.py ___________________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\test\test_elec_vis_report.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test\test_elec_vis_report.py:4: in <module>
+    from cndx_corp_batch.common.config import load_config
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+___________________________________________________________ ERROR collecting test/test_generate_all_power_report copy.py ____________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\test\test_generate_all_power_report copy.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test\test_generate_all_power_report copy.py:3: in <module>
+    from cndx_corp_batch.common.config import load_config
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+______________________________________________________________ ERROR collecting test/test_generate_all_power_report.py ______________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\test\test_generate_all_power_report.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test\test_generate_all_power_report.py:4: in <module>
+    from cndx_corp_batch.common.config import load_config
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_________________________________________________________________ ERROR collecting test/test_link_customer_30min.py _________________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\test\test_link_customer_30min.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+test\test_link_customer_30min.py:4: in <module>
+    from cndx_corp_batch.common.config import load_config
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_______________________________________________________ ERROR collecting tests/generate_all_power_report/test_advice_icon.py ________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_advice_icon.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_advice_icon.py:12: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering import icons
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+______________________________________________________ ERROR collecting tests/generate_all_power_report/test_coverage_paths.py ______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_coverage_paths.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_coverage_paths.py:8: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.canvas import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_______________________________________________________ ERROR collecting tests/generate_all_power_report/test_data_service.py _______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_data_service.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_data_service.py:7: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_____________________________________________________ ERROR collecting tests/generate_all_power_report/test_database_source.py ______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_database_source.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_database_source.py:6: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.services.data_service import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+______________________________________________________ ERROR collecting tests/generate_all_power_report/test_duration_axis.py _______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_duration_axis.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_duration_axis.py:6: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.sections.no6_duration import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+__________________________________________________________ ERROR collecting tests/generate_all_power_report/test_fonts.py ___________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_fonts.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_fonts.py:5: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.services.pdf_service import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_____________________________________________ ERROR collecting tests/generate_all_power_report/test_generate_all_power_report_batch.py ______________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_generate_all_power_report_batch.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_generate_all_power_report_batch.py:13: in <module>
+    from cndx_corp_batch.common import db
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_____________________________________________________ ERROR collecting tests/generate_all_power_report/test_insert_test_data.py _____________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_insert_test_data.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_insert_test_data.py:8: in <module>
+    from cndx_corp_batch.common.logger import BatchLogger
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_______________________________________________________ ERROR collecting tests/generate_all_power_report/test_memory_batch.py _______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_memory_batch.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_memory_batch.py:9: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.services.chart_service import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_______________________________________________________ ERROR collecting tests/generate_all_power_report/test_no0_contract.py _______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_no0_contract.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_no0_contract.py:8: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.canvas import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_________________________________________________________ ERROR collecting tests/generate_all_power_report/test_no1_spec.py _________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_no1_spec.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_no1_spec.py:11: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.canvas import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+________________________________________________________ ERROR collecting tests/generate_all_power_report/test_no2_layout.py ________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_no2_layout.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_no2_layout.py:10: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.canvas import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+________________________________________________________ ERROR collecting tests/generate_all_power_report/test_no3_footer.py ________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_no3_footer.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_no3_footer.py:10: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.canvas import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+________________________________________________________ ERROR collecting tests/generate_all_power_report/test_no4_energy.py ________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_no4_energy.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_no4_energy.py:10: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.first_page import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+________________________________________________________ ERROR collecting tests/generate_all_power_report/test_no5_power.py _________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_no5_power.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_no5_power.py:10: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.first_page import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_______________________________________________________ ERROR collecting tests/generate_all_power_report/test_no6_duration.py _______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_no6_duration.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_no6_duration.py:10: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.second_page import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_________________________________________________________ ERROR collecting tests/generate_all_power_report/test_no7_load.py _________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_no7_load.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_no7_load.py:10: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.second_page import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_____________________________________________________ ERROR collecting tests/generate_all_power_report/test_parallel_service.py _____________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_parallel_service.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_parallel_service.py:9: in <module>
+    from cndx_corp_batch.common.logger import BatchLogger
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_________________________________________________________ ERROR collecting tests/generate_all_power_report/test_pdf_save.py _________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_pdf_save.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_pdf_save.py:11: in <module>
+    from cndx_corp_batch.domains.common_services import file_save_service
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+______________________________________________________ ERROR collecting tests/generate_all_power_report/test_query_results.py _______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_query_results.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_query_results.py:5: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.services.database_source_service import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_______________________________________________________ ERROR collecting tests/generate_all_power_report/test_report_jobs.py ________________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_report_jobs.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_report_jobs.py:9: in <module>
+    from cndx_corp_batch.common.logger import BatchLogger
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+______________________________________________________ ERROR collecting tests/generate_all_power_report/test_short_history.py _______________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_short_history.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_short_history.py:11: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.pages.first_page import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+___________________________________________________ ERROR collecting tests/generate_all_power_report/test_step3_display_limits.py ___________________________________________________
+ImportError while importing test module 'C:\STEP4\cndx_corp_batch\tests\generate_all_power_report\test_step3_display_limits.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Program Files\Python312\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\generate_all_power_report\test_step3_display_limits.py:9: in <module>
+    from cndx_corp_batch.domains.generate_all_power_report.rendering.canvas import (
+E   ModuleNotFoundError: No module named 'cndx_corp_batch'
+_____________________________________________________________ ERROR collecting tests/test_link_customer_30min_cases.py ______________________________________________________________
+tests\test_link_customer_30min_cases.py:74: in <module>
+    @pytest.mark.parametrize("case_id", [c["case_id"] for c in cases.load_catalog()["cases"]])
+                                                               ^^^^^^^^^^^^^^^^^^^^
+test\prepare_link_customer_30min_cases.py:56: in load_catalog
+    return json.loads(CATALOG.read_text(encoding="utf-8"))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Program Files\Python312\Lib\json\__init__.py:346: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Program Files\Python312\Lib\json\decoder.py:337: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Program Files\Python312\Lib\json\decoder.py:355: in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+E   json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+================================================================================= warnings summary ==================================================================================
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:88
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:88
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:88
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:88
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:88
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:88
+  C:\STEP4\cndx_corp_batch\.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:88: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+    parse = parser.parseString(pattern)
 
-Traceback (most recent call last):
-File “/usr/local/lib/python3.12/logging/init.py”, line 464, in format
-return self.format(record)
-^^^^^^^^^^^^^^^^^^^^
-File “/usr/local/lib/python3.12/logging/_init.py”, line 460, in _format
-return self._fmt % values
-^
-KeyError: ‘job_name’
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:92
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:92
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:92
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:92
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:92
+.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:92
+  C:\STEP4\cndx_corp_batch\.venv\Lib\site-packages\matplotlib\_fontconfig_pattern.py:92: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+    parser.resetCache()
 
-During handling of the above exception, another exception occurred:
+.venv\Lib\site-packages\matplotlib\_mathtext.py:45
+  C:\STEP4\cndx_corp_batch\.venv\Lib\site-packages\matplotlib\_mathtext.py:45: PyparsingDeprecationWarning: 'enablePackrat' deprecated - use 'enable_packrat'
+    ParserElement.enablePackrat()
 
-Traceback (most recent call last):
-File “/usr/local/lib/python3.12/logging/init.py”, line 1160, in emit
-msg = self.format(record)
-^^^^^^^^^^^^^^^^^^^
-File “/usr/local/lib/python3.12/logging/init.py”, line 999, in format
-return fmt.format(record)
-^^^^^^^^^^^^^^^^^^
-File “/usr/local/lib/python3.12/logging/init.py”, line 706, in format
-s = self.formatMessage(record)
-^^^^^^^^^^^^^^^^^^^^^^^^^^
-File “/usr/local/lib/python3.12/logging/init.py”, line 675, in formatMessage
-return self.style.format(record)
-^^^^^^^^^^^^^^^^^^^^^^^^^^
-File “/usr/local/lib/python3.12/logging/_init.py”, line 466, in format
-raise ValueError(‘Formatting field not found in record: %s’ % e)
-ValueError: Formatting field not found in record: ‘job_name’
-Call stack:
-File ““, line 198, in _run_module_as_main
-File ““, line 88, in _run_code
-File “/app/cndx_corp_batch/entrypoints/user_power_report.py”, line 39, in
-sys.exit(main())
-File “/app/cndx_corp_batch/entrypoints/user_power_report.py”, line 34, in main
-context.logger.exception(f”担当者別zip化バッチに失敗しました。{e}”)
-Message: “担当者別zip化バッチに失敗しました。unsupported operand type(s) for /: ‘PosixPath’ and ‘NoneType’”
-Arguments: ()
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================================================================== short test summary info ==============================================================================
+ERROR test/test_cn_karte_report.py
+ERROR test/test_elec_vis_report.py
+ERROR test/test_generate_all_power_report copy.py
+ERROR test/test_generate_all_power_report.py
+ERROR test/test_link_customer_30min.py
+ERROR tests/generate_all_power_report/test_advice_icon.py
+ERROR tests/generate_all_power_report/test_coverage_paths.py
+ERROR tests/generate_all_power_report/test_data_service.py
+ERROR tests/generate_all_power_report/test_database_source.py
+ERROR tests/generate_all_power_report/test_duration_axis.py
+ERROR tests/generate_all_power_report/test_fonts.py
+ERROR tests/generate_all_power_report/test_generate_all_power_report_batch.py
+ERROR tests/generate_all_power_report/test_insert_test_data.py
+ERROR tests/generate_all_power_report/test_memory_batch.py
+ERROR tests/generate_all_power_report/test_no0_contract.py
+ERROR tests/generate_all_power_report/test_no1_spec.py
+ERROR tests/generate_all_power_report/test_no2_layout.py
+ERROR tests/generate_all_power_report/test_no3_footer.py
+ERROR tests/generate_all_power_report/test_no4_energy.py
+ERROR tests/generate_all_power_report/test_no5_power.py
+ERROR tests/generate_all_power_report/test_no6_duration.py
+ERROR tests/generate_all_power_report/test_no7_load.py
+ERROR tests/generate_all_power_report/test_parallel_service.py
+ERROR tests/generate_all_power_report/test_pdf_save.py
+ERROR tests/generate_all_power_report/test_query_results.py
+ERROR tests/generate_all_power_report/test_report_jobs.py
+ERROR tests/generate_all_power_report/test_short_history.py
+ERROR tests/generate_all_power_report/test_step3_display_limits.py
+ERROR tests/test_link_customer_30min_cases.py - json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! Interrupted: 29 errors during collection !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+========================================================================== 13 warnings, 29 errors in 5.03s ==========================================================================
