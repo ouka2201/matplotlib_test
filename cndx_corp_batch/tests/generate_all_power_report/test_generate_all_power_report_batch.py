@@ -9,9 +9,13 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 
 from cndx_corp_batch.common import db
 from cndx_corp_batch.common.logger import BatchLogger
+from cndx_corp_batch.common.query import load_sql_file
 from cndx_corp_batch.domains.generate_all_power_report.jobs import (
     generate_all_power_report_job as job_module,
 )
@@ -30,6 +34,7 @@ from cndx_corp_batch.domains.generate_all_power_report.services.query_result_ser
 from cndx_corp_batch.domains.generate_all_power_report.services.report_service import (
     ReportService,
 )
+from cndx_corp_batch.test.insert_test_data import SeedOptions, seed_database
 
 
 def make_context():
@@ -135,6 +140,83 @@ class _FakeListener:
 
     def stop(self):
         self.stopped = True
+
+
+def test_report_created_once_after_failed_import_recovers(monkeypatch, tmp_path):
+    """取込完了の地点だけを作成し、取込エラーの地点は復旧後に一度だけ作成する。"""
+    path = tmp_path / "import.db"
+    seed_database(
+        {"url": f"sqlite:///{path}", "schema": None},
+        SeedOptions(report_month="202603", count=2, days=1, init_sqlite=True),
+    )
+
+    class InlineExecutor(_FakeExecutor):
+        instances = []
+
+        def submit(self, function, row, report_month):
+            function(row, report_month)
+            return _FakeFuture(row)
+
+    # 実際の登録・抽出・更新SQLを同じSQLiteで実行し、並列起動とPDF描画を置き換える。
+    monkeypatch.setattr(job_module, "ProcessPoolExecutor", InlineExecutor)
+    monkeypatch.setattr(job_module.multiprocessing, "Manager", _FakeManager)
+    monkeypatch.setattr(job_module.logging.handlers, "QueueListener", _FakeListener)
+    monkeypatch.setenv("REPORT_OUTPUT_DIR", str(tmp_path))
+    service = Mock(spec=ReportService)
+    monkeypatch.setattr(worker_module, "_report_service", service)
+    monkeypatch.setattr(
+        worker_module,
+        "_SQL_QUERIES",
+        {
+            "select_cust": text(load_sql_file("select_power_report_cust.sql")),
+            "select_30min": text(load_sql_file("select_power_report_30min.sql")),
+            "update_target": text(load_sql_file("update_power_report_target.sql")),
+        },
+    )
+
+    with create_engine("sqlite://", poolclass=NullPool).connect() as conn:
+        conn.exec_driver_sql("ATTACH DATABASE ? AS db_corp", (str(path),))
+        monkeypatch.setattr(db, "_Session", sessionmaker(bind=conn))
+        conn.exec_driver_sql("""
+            CREATE TABLE db_corp.t_power_report_mng_info (
+                supply_point_number TEXT, target_year_month TEXT, company_id TEXT,
+                syousapo_flg BOOLEAN, file_name TEXT, report_created_at TIMESTAMP,
+                create_status TEXT, error_message TEXT, file_path TEXT, zip_flg BOOLEAN,
+                created_by TEXT, created_at TIMESTAMP, updated_by TEXT, updated_at TIMESTAMP,
+                PRIMARY KEY (supply_point_number, target_year_month)
+            )
+        """)
+        first, retry = conn.execute(text("""
+            SELECT supply_point_number FROM db_corp.t_30min_import_mng
+            WHERE target_year_month = '202603' ORDER BY supply_point_number
+        """)).scalars()
+        change_status = text("""
+            UPDATE db_corp.t_30min_import_mng SET create_status = :status
+            WHERE supply_point_number = :point AND target_year_month = '202603'
+        """)
+        reports = text("""
+            SELECT supply_point_number, create_status FROM db_corp.t_power_report_mng_info
+            WHERE target_year_month = '202603' ORDER BY supply_point_number
+        """)
+
+        def run_batch():
+            service.generate_frame.reset_mock()
+            job = job_module.GenerateAllPowerReportJob(make_context(), date(2026, 5, 15))
+            job.execute()
+            return [
+                call.kwargs["output"].name
+                for call in service.generate_frame.call_args_list
+            ]
+
+        conn.execute(change_status, {"point": retry, "status": "5"})
+        assert run_batch() == [f"TEST0000000001_{first}_202603.pdf"]
+        assert conn.execute(reports).all() == [(first, "3")]
+
+        assert run_batch() == []  # 取込エラーが続く間はどちらも作成しない。
+        conn.execute(change_status, {"point": retry, "status": "3"})
+        assert run_batch() == [f"TEST0000000002_{retry}_syousapo_202603.pdf"]
+        assert conn.execute(reports).all() == [(first, "3"), (retry, "3")]
+        assert run_batch() == []
 
 
 def test_broken_worker_pool_stops_repeating_task_errors(monkeypatch):
