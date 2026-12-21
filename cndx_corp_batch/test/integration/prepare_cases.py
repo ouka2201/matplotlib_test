@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from io import BytesIO, StringIO
 from pathlib import Path
 
-from sqlalchemy import MetaData, String, Table, column, create_engine, literal, select, table as sql_table
+from sqlalchemy import MetaData, String, Table, column, create_engine, func, literal, literal_column, select, table as sql_table
 from sqlalchemy.dialects import postgresql
 
 from cndx_corp_batch.common.time import calc_offset_month
@@ -197,8 +197,20 @@ def _report_row(plan, point, index, status="3", zip_flg=False):
 
 def _zip_inputs(plan, settings, active=True, group=0):
     points = _reports(plan, settings, mode="zip", group=group)
+    mixed = {5: "2", 6: "4", 7: "5"} if plan["suite"] == "KT1-3-04" else {}
     for i, point in enumerate(points):
-        _report_row(plan, point, i, zip_flg=not active)
+        status = mixed.get(plan["case"], "3") if i else "3"
+        _report_row(plan, point, i, status=status, zip_flg=not active)
+        if status in ("4", "5"):
+            plan["rows"][TABLES["report"]][-1]["error_message"] = (
+                "数値変換警告" if status == "4" else "帳票作成エラー")
+    if not active:
+        name = "existing.zip"
+        _add(plan, TABLES["zip"], org_id=settings["org_id"], user_org_name=settings["org_name"],
+             sales_user_name=f"IT担当{plan['start_id']}", target_year_month=plan["target_month"].replace("-", ""),
+             syousapo_flg=False, create_status="3", file_name=name,
+             file_path=_file(plan, name, "zip"), file_created_at=_audit(plan)["created_at"])
+        plan["notes"].append("existing.zipは更新なしの比較用。暗号化の検証にはバッチ生成物だけを使用する。")
     return points
 
 
@@ -259,6 +271,12 @@ def _retention(plan, settings):
         settings.get("report_month_offset_before", 3),
         settings.get("report_month_offset_after", 2),
     )
+    if plan["case"] in (5, 6):
+        # 実行環境の設定が設計と異なる場合でも、期待値は設計日で固定する。
+        plan["identifiers"]["configured_reference"] = reference_at.isoformat()
+        reference_at = calc_offset_month(batch_at, 16, 3, 2)
+        plan["notes"].append("設計では15日まで3か月前、16日から2か月前。実設定と設計の基準日を比較し、差異を記録する。")
+    plan["identifiers"]["retention_reference"] = reference_at.isoformat()
     for i, expired in enumerate((False,) if plan["case"] == 1 else (False, True)):
         point = _point(plan, i)
         two = _month(reference_at, -24 - int(expired)).strftime("%Y%m")
@@ -287,7 +305,7 @@ def _retention(plan, settings):
         if plan["case"] == 3:
             keys = ("org_id", "sales_user_name", "target_year_month", "file_name")
             _recovery_sql(plan, TABLES["zip"], {key: error_row[key] for key in keys}, {"file_path": None})
-            plan["notes"].append("期限切れZIP管理行を1件追加し、file_pathをZIP以外の拡張子（retention_error.txt）にする。実ファイルは作らない。ZIP削除段階でValueErrorとなり異常終了する。正常な期限切れZIP・管理行は削除済み、不正パスの管理行と後続4テーブルは未削除で残る。外部からの例外注入は不要。")
+            plan["notes"].append("不正な拡張子のretention_error.txtでZIP削除時にValueErrorを発生させる。実ファイルは作らない。並列処理のため正常ZIPの削除と例外の順序は個別ログを採取し、処理後の残存行と区別する。")
             plan["notes"].append("recovery.sqlで不正行のfile_pathをNULLにして、同じ実行日時で再実行する。パス未設定の行はファイル操作を省略して管理行だけ削除できる。")
         else:
             plan["rows"][TABLES["zip"]].remove(expired)
@@ -330,7 +348,7 @@ def _link(plan, settings, *, batch_only=False):
              agreement_category=building["agreement_category"], org_id=org,
              user_id=settings["user_id"], consent_receipt_date="20260101", delete_flg=False)
     plan["rows"][TABLES["linked"]] = []
-    if not batch_only and number in (1, 2, 6):
+    if not batch_only and number in (1, 2, 6, 9):
         upper = {key: {k.upper(): v for k, v in row.items()} for key, row in values.items()}
         for day in daily:
             row = {k.lower(): v for k, v in _existing_linked(upper, {k.upper(): v for k, v in day.items()}).items()}
@@ -341,12 +359,16 @@ def _link(plan, settings, *, batch_only=False):
                                building_id=building["building_id"], ep_customer_number=building["ep_customer_number"])
     if number == 3:
         plan["manual_actions"].append("画面から、計画JSONのbuilding_id・ep_customer_number・supply_point_numberで拠点を新規登録してから連携バッチを実行する。")
-    if number in (4, 5):
-        building["ep_customer_number"] = "0000000000000"
-        building["supply_point_number"] = None
-        plan["manual_actions"].append("画面で拠点のお客さま番号を計画JSONのep_customer_numberへ更新し、供給地点が設定されたことを確認してからバッチを実行する。")
-        if number == 5:
-            plan["rows"][TABLES["daily"]] = []
+    if number in (4, 5, 9):
+        if number == 9:
+            plan["manual_actions"].append("連携直後とCSV登録後で、対象日、同じ拠点の別日、別拠点の同日を比較する。")
+        else:
+            building["ep_customer_number"] = "0000000000000"
+            building["supply_point_number"] = None
+            plan["manual_actions"].append("画面で拠点のお客さま番号を計画JSONのep_customer_numberへ更新し、供給地点が設定されたことを確認してからバッチを実行する。")
+        if number in (5, 9):
+            if number == 5:
+                plan["rows"][TABLES["daily"]] = []
             control = {**building, "building_id": corporate + "IT02", "supply_point_number": _point(plan, 1),
                        "ep_customer_number": f"{serial + 1:013d}"}
             plan["rows"][TABLES["building"]].append(control)
@@ -358,16 +380,23 @@ def _link(plan, settings, *, batch_only=False):
             plan["rows"][TABLES["linked"]].append(linked)
             plan["identifiers"].update(comparison_building_id=control["building_id"],
                                        comparison_supply_point_number=control["supply_point_number"])
-            plan["notes"].append("更新先地点のEP30分値を置かず、画面同期・連携バッチのどちらでも結合結果0件にする。別拠点に既存生データ1件を置き、件数・監査項目が変わらないことも比較する。")
+            if number == 5:
+                plan["notes"].append("更新先地点のEP30分値を置かず、画面同期・連携バッチのどちらでも結合結果0件にする。別拠点に既存生データ1件を置き、件数・監査項目が変わらないことも比較する。")
     if number == 6:
         values["management"]["linked_date"] = now
         plan["manual_actions"].append("画面で拠点を削除後、連携バッチを実行する。画面同期で生データが削除され、バッチ後も再登録されないことを確認する。")
-    if number == 2:
+    if number in (2, 9):
         item = {"path": str(Path(plan["file_root"], "upload_30min.csv")), "kind": "csv", "rows": daily}
+        if number == 9:
+            new_value = "123" if str(daily[0][SLOTS[0]]) != "123" else "124"
+            item["rows"] = [{**daily[0], SLOTS[0]: new_value}]
+            plan["identifiers"].update(upload_date=daily[0]["t01_get_ymd"], upload_first_slot=new_value)
         item["sha256"] = hashlib.sha256(file_bytes(item)).hexdigest()
         plan["files"].append(item)
-        plan["manual_actions"].append("まず連携バッチでARVE項目の上書きを確認し、その後、画面から同じ供給地点・取得日の30分値をアップロードしてARVE3項目が空白になることを確認する。")
-        plan["notes"].append("upload_30min.csvは画面の読込に合わせたUTF-8（BOMなし）の供給地点番号形式。現行アップロード実装のorg_idはTEP固定のため、ケース2のorg_idはTEPを使用する。")
+        plan["manual_actions"].append("連携後にCSVを登録し、ARVE3項目を確認する。" + (
+            "No.2の現行期待値は保持。変更要求の消去はNo.9で判定する。" if number == 2 else
+            "変更要求No.106では登録日のみ空欄。現行処理は保持するため差異を記録する。"))
+        plan["notes"].append("upload_30min.csvはUTF-8（BOMなし）の供給地点番号形式。画面側に合わせてorg_idはTEPを使用する。")
     plan["commands"].append(_command("link_customer_30min", plan))
     if not batch_only:
         plan["notes"].append("EP管理者でログインする。ユーザー・組織・同意ルートは検証環境の既存マスタを使用し、org_id・user_idを設定する。")
@@ -405,15 +434,20 @@ def _parallel(plan, settings, *, link_only=False):
         plan["notes"].append("元仕様のA前半によるARVE・契約電力・EP30分値の取込更新は未検証となる。前半の空振りと後半の紐付け、B/Cの空振りを確認する。")
         return
     number = plan["case"]
-    if number in (1, 2, 3):
-        _reports(plan, settings, group=0)
-    if number == 1:
+    if number in (1, 2, 3, 5):
+        points = _reports(plan, settings, group=0)
+    if number in (1, 5):
+        if number == 5:
+            plan["identifiers"].update(import_point=points[0], report_point=points[1])
+            plan["manual_actions"].append("取込地点のみ外部応答を準備する。Aの確定前にBの対象登録、A・Bの確定前にCの抽出を行い、各時刻を保存する。")
         for row in plan["rows"][TABLES["import"]]:
-            row["create_status"] = "1"
+            if number == 1 or row["supply_point_number"] == points[0]:
+                row["create_status"] = "1"
         for row in plan["rows"][TABLES["customer"]]:
             _add(plan, TABLES["historical"], cmn_supplypointspecificnum__c=row["cmn_supplypointspecificnum__c"],
                  acquisition_year_month=_month(plan["batch_date"], -2).strftime("%Y%m"))
-        plan["manual_actions"].append("外部検証環境へ本計画の供給地点を含むARVE・EP応答データを用意する。AをAPI利用可能時間に起動し、B/CはAの取込確定前に空振りとなる順序で確認する。")
+        if number == 1:
+            plan["manual_actions"].append("外部検証環境へ本計画の供給地点を含むARVE・EP応答データを用意する。AをAPI利用可能時間に起動し、B/CはAの取込確定前に空振りとなる順序で確認する。")
         plan["notes"].append("Aの外部API・TDVデータはローカルDB投入だけでは準備できない。生成済みの顧客・契約電力・日別実績を連携元の準備値として使用する。")
     else:
         # AのARVE再取得を抑止し、取込完了行により通常・新規顧客の抽出も0件にする。
@@ -444,9 +478,13 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     number = int(case)
     if link_only and (suite != "KT1-4-01" or number != 1):
         raise ValueError("--link-onlyはKT1-4-01のケース1専用です")
-    batch_at = batch_at or datetime(2026, 12, 10 if suite in ("KT1-3-03", "KT1-3-04") and number == 1 else 16, 2)
+    boundary_day = {5: 15, 6: 16}.get(number) if suite == "KT1-3-06" else None
+    default_day = 10 if suite in ("KT1-3-03", "KT1-3-04") and number == 1 else 16
+    batch_at = batch_at or datetime(2026, 12, boundary_day or default_day, 2)
     if not isinstance(batch_at, datetime) or batch_at.tzinfo is not None:
         raise ValueError("batch-dateはタイムゾーンなしの日時を指定してください")
+    if boundary_day and batch_at.day != boundary_day:
+        raise ValueError(f"定期削除ケース{number}は{boundary_day}日を指定してください")
     suffix = suite.replace("KT1-", "").replace("-", "")
     start_id = int(suffix) * 1000 + number * 30
     marker = f"it_{suite}_{number}"
@@ -481,12 +519,25 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     plan["environment"]["USER_POWER_REPORT_FILE_PATH"] = str(Path(plan["file_root"]).parent / "generated_zips")
     plan["notes"].append("バッチ側のDB接続設定は準備PGとは別。commandsは参考であり自動実行しない。environmentの対象年月設定もバッチ側へ合わせる。")
     if suite == "KT1-3-03":
-        points = _reports(plan, settings, mode="full" if 5 <= number <= 12 else "empty" if number >= 13 else "standard", count=3 if number >= 13 else 2)
+        mode = "full" if number in REPORT_GROUPS["full"] else "empty" if number in REPORT_GROUPS["zero"] else "standard"
+        points = _reports(plan, settings, mode=mode, count=3 if mode == "empty" else 2)
+        if number == 21:
+            row = plan["rows"][TABLES["daily"]][-1]
+            keys = {key: row[key] for key in ("t01_kyo_ctn_tok_no", "t01_get_ymd")}
+            _recovery_sql(plan, TABLES["daily"], keys, {SLOTS[0]: row[SLOTS[0]]})
+            row[SLOTS[0]] = "AB"
+            plan["identifiers"].update(normal_point=points[0], warning_point=points[1], warning_date=row["t01_get_ymd"])
+            plan["commands"].append(_command("user_power_report", plan))
+            plan["manual_actions"].append("帳票作成後、状態3・4とPDF一覧を保存してからZIP作成を実行する。")
         if 5 <= number <= 12:
+            plan["identifiers"]["report_files"] = {
+                point: f"{customer['cmn_kigyoid_fk__c']}_{point}{'_syousapo' if i == 0 else ''}_{plan['target_month'].replace('-', '')}.pdf"
+                for i, (point, customer) in enumerate(zip(points, plan["rows"][TABLES["customer"]], strict=True))
+            }
             plan["notes"].append("整数部のフル桁用。全48枠の入力は9桁、kW換算後は10桁。日別電力量は11桁、月別電力量は13桁。TOP10・50位も10桁、TOP50の月・曜日・時間帯別の最多回数は2桁。小数部は対象外。")
-        if number >= 13:
+        if mode == "empty":
             plan["identifiers"].update(zip(("zero_usage", "no_daily_rows", "zero_contract"), points, strict=True))
-            plan["notes"].append("ゼロ電力量・実績なし・契約電力ゼロの3地点を用意する。現行の対象抽出SQLでは実績なしは除外され、契約電力ゼロは帳票変換でエラーになるため、仕様書の正常出力期待と差異がある。")
+            plan["notes"].append("ゼロ電力量・実績なし・契約電力ゼロの3地点が抽出対象。実績なし・契約電力ゼロは変換時のエラーとPDF有無を確認する。")
         if number == 1:
             for row in plan["rows"][TABLES["import"]]:
                 row["create_status"] = "1"
@@ -511,13 +562,13 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
             _recovery_sql(plan, TABLES["contract"], {"qsqb_dcis2_spl_pt_spc_no": points[1]},
                           {"qsqb_dcis2_hvpw_ctrt": 1600})
             plan["notes"].append("状態5の2地点のうち片方を契約電力0にする。再実行で正常地点は状態3、契約電力0は帳票変換のValueErrorで状態5となる。recovery.sqlで契約電力を戻して再実行できる。現行処理は失敗時にも予定ファイルパスを記録するため、エラー行のパス空白という期待とは差がある。")
-        plan["commands"].append(_command("generate_all_power_report", plan))
+        plan["commands"].insert(0, _command("generate_all_power_report", plan))
     elif suite == "KT1-3-04":
         _zip_inputs(plan, settings, active=number != 1)
         if number == 3:
             _zip_error(plan)
         plan["commands"].append(_command("user_power_report", plan))
-        plan["notes"].append("ZIP元は1ページの検証用PDF。帳票内容の検証はKT1-3-03で行う。省サポ加入・未加入の2ファイルを同じ担当者に配置する。")
+        plan["notes"].append("同じ担当者の加入・未加入2地点のうち状態3だけに検証用PDFを置く。帳票内容はKT1-3-03で確認する。")
         if number == 1:
             plan["notes"].append("現行ZIP対象SQLは日付だけで除外しないため、ZIP化済フラグで対象0件にする。日付範囲はCronJob側でも設定する。")
     elif suite == "KT1-3-05":
@@ -526,11 +577,11 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
         _retention(plan, settings)
     elif suite == "KT1-4-01":
         _parallel(plan, settings, link_only=link_only)
-    elif number <= 6:
+    elif number <= 6 or number == 9:
         _link(plan, settings)
-        if number in (1, 2):
+        if number in (1, 2, 9):
             _prepare_import_noop(plan, settings)
-            plan["notes"].append("electricvis_middle_data_cronjob.yamlの前半は空振りし、後半で既存生データのARVE3項目を上書きする。ケース2のアップロードCSVと画面操作は従来どおり用意する。")
+            plan["notes"].append("electricvis_middle_data_cronjob.yamlの前半は空振りし、後半で既存生データのARVE3項目を上書きする。")
     else:
         primary = settings["rep_org_id"]
         comparison = settings["comparison_org_id"]
@@ -556,6 +607,78 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     if suite in ("KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 4:
         plan["notes"].append("ケース4は再実行開始時の状態を準備する。ケース3からの実際の失敗履歴も確認する場合は、ケース3を実行後にrecovery.sqlで原因だけを取り除き、reset・再投入をせず同じケース3のバッチを再実行する。")
     return plan
+
+
+def evidence_sql(plan):
+    """実行前後に同じ条件で比較できる参照SQL。準備PGでは実行しない。"""
+    rows = plan["rows"]
+    lines = [f"-- {plan['suite']} No.{plan['case']} / {plan['batch_at']} / {plan['target_month']}"]
+
+    def emit(statement):
+        lines.append(str(statement.compile(
+            dialect=postgresql.dialect(paramstyle="named"), compile_kwargs={"literal_binds": True})) + ";")
+
+    def snapshot(name, key, values, *, before=None, fields=()):
+        table = sql_table(name, column(key), schema=plan["schema"])
+        condition = table.c[key] < before if before else table.c[key].in_(sorted(set(values)))
+        columns = [column(k) for k in fields] if fields else [literal_column("*")]
+        statement = select(literal(name).label("source_table"), *columns).select_from(table).where(condition)
+        if fields:
+            statement = statement.order_by(*columns)
+        lines.append(f"-- {name}")
+        emit(statement)
+
+    if plan["suite"] == "KT1-3-03":
+        # 地点で絞ると他ケースの処理対象を見落とす。登録と再処理を別々に数える。
+        month = plan["target_month"].replace("-", "")
+        def source(kind, *keys):
+            return sql_table(TABLES[kind], *(column(key) for key in keys), schema=plan["schema"])
+
+        customer = source("customer", "cmn_supplypointspecificnum__c")
+        keys = ("supply_point_number", "target_year_month", "create_status")
+        imported, report = source("import", *keys), source("report", *keys)
+        point = imported.c.supply_point_number
+        exists = select(report.c.supply_point_number).where(
+            report.c.supply_point_number == point, report.c.target_year_month == month).exists()
+        emit(select(func.count().label("new_targets")).select_from(
+            customer.join(imported, customer.c.cmn_supplypointspecificnum__c == point)).where(
+                imported.c.target_year_month == month, imported.c.create_status == "3", ~exists))
+        emit(select(func.count().label("pending_targets")).select_from(report).where(
+            report.c.target_year_month == month, report.c.create_status.in_(("2", "5"))))
+
+    if plan["suite"] == "KT1-3-05":
+        corps = [row["corporate_number"] for row in rows[HANDOVER_TABLES["handover"]]]
+        for name in HANDOVER_TABLES.values():
+            snapshot(name, "corporate_number", corps)
+    elif plan["suite"] == "KT1-3-06":
+        # ログは全地点の削除件数。境界の比較行も別に残す。
+        for kind, keys in (
+            ("zip", ("target_year_month", "file_id", "file_name")),
+            ("report", ("target_year_month", "supply_point_number")),
+            ("daily", ("t01_get_ymd", "t01_kyo_ctn_tok_no")),
+            ("import", ("target_year_month", "supply_point_number")),
+            ("historical", ("acquisition_year_month", "cmn_supplypointspecificnum__c")),
+        ):
+            name = TABLES[kind]
+            snapshot(name, keys[0], [], before=rows[name][0][keys[0]], fields=keys)
+            key = "sales_user_name" if kind == "zip" else keys[1]
+            snapshot(name, key, [row[key] for row in rows[name]])
+    else:
+        customers = rows[TABLES["customer"]]
+        points = [row["cmn_supplypointspecificnum__c"] for row in customers]
+        for kind, key in (("customer", "cmn_supplypointspecificnum__c"),
+                          ("contract", "qsqb_dcis2_spl_pt_spc_no"), ("import", "supply_point_number"),
+                          ("daily", "t01_kyo_ctn_tok_no"), ("historical", "cmn_supplypointspecificnum__c"),
+                          ("report", "supply_point_number")):
+            snapshot(TABLES[kind], key, points)
+        if TABLES["building"] in rows:
+            corp = plan["identifiers"]["corporate_number"]
+            snapshot(TABLES["building"], "corporate_number", [corp])
+            snapshot(TABLES["linked"], "corp_number", [corp])
+        else:
+            sales = [row["cmn_user_performanceaccountabilityrep__c"] for row in customers]
+            snapshot(TABLES["zip"], "sales_user_name", sales + [f"IT担当{plan['start_id']}"])
+    return "\n".join(lines) + "\n"
 
 
 def build_group_plan(group, **kwargs):
@@ -609,7 +732,7 @@ def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
     if not cleanup:
         for table, row, condition in prepared:
             connection.execute(table.insert(), row)
-        if plan.get("execution_mode") == "link_only" or (plan["suite"] == "KT1-4-02" and plan["case"] in (1, 2)):
+        if plan.get("execution_mode") == "link_only" or (plan["suite"] == "KT1-4-02" and plan["case"] in (1, 2, 9)):
             customer = tables[TABLES["customer"]]
             management = tables[TABLES["import"]]
             completed = select(management.c.supply_point_number).where(
@@ -671,11 +794,11 @@ def main(suite=None, argv=None):
     target.add_argument("--group", choices=tuple(REPORT_GROUPS), help="KT1-3-03の共通データ: full=5～12、zero=13～20")
     parser.add_argument("--link-only", action="store_true", help="KT1-4-01/1：CronJobのA前半を空振り、後半の顧客・30分値連携だけを実処理にする")
     parser.add_argument("--db-config", type=Path)
-    parser.add_argument("--batch-date", type=datetime.fromisoformat, help="実行日時。既定2026-12-16T02:00:00、日付範囲外のケース1は12月10日")
+    parser.add_argument("--batch-date", type=datetime.fromisoformat, help="実行日時。既定2026-12-16T02:00:00、日付範囲外のケース1は12月10日、定期削除ケース5は12月15日")
     parser.add_argument("--output-dir", type=Path, default=Path("output/integration"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="DB登録と入力ファイル作成を実行")
-    mode.add_argument("--dry-run", action="store_true", help="計画JSONだけを出力（既定）")
+    mode.add_argument("--dry-run", action="store_true", help="計画JSONと確認・復旧用SQLを出力（既定、DB更新なし）")
     repeat = parser.add_mutually_exclusive_group()
     repeat.add_argument("--reset", action="store_true", help="準備PG自身の既存キーを再投入")
     repeat.add_argument("--cleanup", action="store_true", help="準備PG自身の既存キーと入力ファイルを削除")
@@ -703,6 +826,8 @@ def main(suite=None, argv=None):
         # DB更新前に計画を保存し、後から何を投入したか確認できるようにする。
         path = folder / ("cleanup_plan.json" if args.cleanup else "plan.json")
         path.write_text(json.dumps(plan, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+        if not args.cleanup:
+            (folder / "evidence.sql").write_text(evidence_sql(plan), encoding="utf-8")
         if plan.get("recovery_sql") and not args.cleanup:
             (folder / "recovery.sql").write_text("BEGIN;\n" + "\n".join(plan["recovery_sql"]) + "\nCOMMIT;\n", encoding="utf-8")
         if args.apply:
