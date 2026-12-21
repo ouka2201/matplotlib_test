@@ -124,7 +124,7 @@ def draw_no1(page: Any, daily: Any, config: Any, top3: Any = None):
             item = by_day.get(day)
             # 実績のない日には時刻や電力を補わず、実績がないことを表示する。
             labels = [
-                f"{month.month}/{day:02d}",
+                f"{month.month}/{day}",
                 (
                     item.get("calendar_timestamp", item.timestamp).strftime("%H:%M")
                     if item is not None else "--:--"

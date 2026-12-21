@@ -151,7 +151,12 @@ def peak_week_bounds(df: Any, peak_timestamp: Any) -> Any:
     last = df.timestamp.max().normalize()
     peak_day = pd.Timestamp(peak_timestamp).normalize()
     sunday = peak_day - timedelta(days=(peak_day.weekday() + 1) % 7)
-    return max(first, sunday), min(last + timedelta(days=1), sunday + timedelta(days=7))
+    end = last + timedelta(days=1)
+    week = timedelta(days=7)
+    if end - first <= week:
+        return first, end
+    start = max(first, min(sunday, end - week))
+    return start, start + week
 
 
 def build_context(df: Any, config: Any) -> Any:
