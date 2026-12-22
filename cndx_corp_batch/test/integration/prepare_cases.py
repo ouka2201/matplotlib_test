@@ -717,6 +717,33 @@ def build_group_plan(group, **kwargs):
     return plan
 
 
+def _zip_seed_rows(connection, table, rows, *, cleanup):
+    """DB側で採番しないZIP管理表だけ、投入トランザクション内でIDを割り当てる。"""
+    file_id = next((c for c in table.c if c.name.lower() == "file_id"), None)
+    if file_id is None:
+        raise ValueError(f"{table.name}にfile_id列がありません。接続先のテーブル定義を確認してください")
+    # PostgreSQLの整数主キーはDEFAULTもIDENTITYもないと自動採番されない。
+    if (file_id.server_default is not None or file_id.identity is not None
+            or file_id.default is not None
+            or (connection.dialect.name == "sqlite" and table.autoincrement_column is file_id)):
+        return rows
+
+    # PostgreSQLでは空表・主キーなしでもMAX取得からINSERTまで他の書込みと競合させない。
+    if not cleanup and connection.dialect.name == "postgresql":
+        qualified = connection.dialect.identifier_preparer.format_table(table)
+        connection.exec_driver_sql(f"LOCK TABLE {qualified} IN SHARE ROW EXCLUSIVE MODE NOWAIT")
+    explicit = [int(value) for row in rows for key, value in row.items()
+                if key.lower() == "file_id" and value is not None]
+    if not cleanup and len(set(explicit)) != len(explicit):
+        raise ValueError("ZIP管理のfile_idが重複しています。seed_defaultsの固定file_idを外してください")
+    last = max(0, int(connection.scalar(select(func.max(file_id))) or 0), *explicit)
+    for row in rows:
+        if not any(k.lower() == "file_id" for k in row):
+            last += 1
+            row[file_id.name] = last
+    return rows
+
+
 def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
     """呼出元のトランザクションで投入する。既存キーの他者データは変更しない。"""
     metadata = MetaData()
@@ -733,16 +760,18 @@ def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
         defaults = settings.get("seed_defaults", {}).get(name, {})
         actual = {c.name.lower(): c.name for c in table.c}
         key_names = tuple(c.name for c in table.primary_key.columns)
+        inputs = ({**defaults, **values} for values in plan["rows"][name])
         if name == TABLES["zip"]:
-            # 自動採番のfile_idは投入前には分からない。
+            # 再投入・削除では採番方式にかかわらず同一の業務キーで照合する。
             key_names = ZIP_KEYS
+            inputs = _zip_seed_rows(connection, table, list(inputs), cleanup=cleanup)
         elif not key_names:
             key_names = FALLBACK_KEYS.get(name, ())
         if not key_names:
             raise ValueError(f"{name}の主キーを取得できず、代替の識別キーも未定義です")
         seen = set()
-        for values in plan["rows"][name]:
-            row = prepare_row(table, {**defaults, **values})
+        for values in inputs:
+            row = prepare_row(table, values)
             missing = [k for k in key_names if row.get(actual.get(k.lower())) in (None, "")]
             if missing:
                 raise ValueError(f"{name}の識別キーが投入行にありません（{', '.join(missing)}）")
@@ -765,6 +794,12 @@ def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
             connection.execute(table.delete().where(*condition))
     if not cleanup:
         for table, row, condition in prepared:
+            if table.name == TABLES["zip"]:
+                file_id = next(c for c in table.c if c.name.lower() == "file_id")
+                if file_id.name in row and connection.scalar(
+                    select(func.count()).select_from(table).where(file_id == row[file_id.name])
+                ):
+                    raise ValueError("ZIP管理のfile_idが既に存在します。seed_defaultsの固定file_idを確認してください")
             connection.execute(table.insert(), row)
         if plan.get("execution_mode") == "link_only" or (plan["suite"] == "KT1-4-02" and plan["case"] in (1, 2, 9)):
             customer = tables[TABLES["customer"]]

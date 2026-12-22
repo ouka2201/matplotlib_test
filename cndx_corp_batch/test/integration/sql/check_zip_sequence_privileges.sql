@@ -9,6 +9,19 @@ SELECT current_database() AS database_name,
 FROM pg_catalog.pg_roles AS r
 WHERE r.rolname = current_user;
 
+-- file_idが必須か、DEFAULTやIDENTITYによる採番があるかを確認する。
+SELECT data_type, is_nullable, column_default, is_identity, identity_generation
+FROM information_schema.columns
+WHERE table_schema = 'db_corp'
+  AND table_name = 't_user_power_report_mng_info'
+  AND column_name = 'file_id';
+
+-- DEFAULT・IDENTITY以外の採番処理がある場合に備え、トリガーも確認する。
+SELECT tgname, tgenabled, pg_get_triggerdef(oid) AS trigger_definition
+FROM pg_catalog.pg_trigger
+WHERE tgrelid = 'db_corp.t_user_power_report_mng_info'::regclass
+  AND NOT tgisinternal;
+
 WITH target AS (
     SELECT pg_get_serial_sequence(
         'db_corp.t_user_power_report_mng_info', 'file_id'
