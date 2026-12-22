@@ -21,7 +21,7 @@ from ..insert_link_customer_30min_data import (
     _source_values,
 )
 from ..insert_test_data import prepare_row
-from ..prepare_link_customer_30min_cases import _existing_linked
+from ..prepare_link_customer_30min_cases import KEYS as LINK_KEYS, _existing_linked
 from ..prepare_sales_user_handover_cases import (
     TABLE_NAMES as HANDOVER_TABLES,
     build_plan as handover_plan,
@@ -44,6 +44,30 @@ TABLES = {
     "linked": "t_electricity_data_30min",
 }
 SLOTS = tuple(f"t01_30t_syr{i:02}" for i in range(1, 49))
+# 主キー制約が取得できない環境でも、定義書の主キー全列で既存行を識別する。
+FALLBACK_KEYS = {
+    **{TABLES["import" if kind == "management" else kind]: tuple(k.lower() for k in keys)
+       for kind, keys in LINK_KEYS.items()},
+    TABLES["report"]: ("supply_point_number", "target_year_month"),
+    TABLES["contract"]: ("qsqb_dcis2_spl_pt_spc_no",),
+    TABLES["historical"]: ("cmn_supplypointspecificnum__c", "acquisition_year_month"),
+    TABLES["details"]: ("corporate_number", "agreement_category", "org_id"),
+    TABLES["staff"]: ("corporate_number", "agreement_category", "org_id", "user_id"),
+    HANDOVER_TABLES["handover"]: ("corporate_number", "handover_from_org_id", "handover_from_user_id"),
+    HANDOVER_TABLES["A"]: ("corporate_number", "agreement_category", "org_id", "building_id", "energy_code",
+                           "target_year_month", "registration_seq", "supply_menu", "supplier_reg_no"),
+    HANDOVER_TABLES["B"]: ("corporate_number", "agreement_category", "org_id", "building_id", "energy_code",
+                           "target_year", "registration_seq", "supplier_reg_no"),
+    HANDOVER_TABLES["C"]: ("corporate_number", "agreement_category", "org_id", "energy_code",
+                           "target_year_month", "registration_seq"),
+    HANDOVER_TABLES["D"]: ("corporate_number", "agreement_category", "org_id", "energy_code",
+                           "target_year", "fiscal_year", "registration_seq"),
+    HANDOVER_TABLES["E"]: ("creation_id", "building_id", "report_classify"),
+    HANDOVER_TABLES["G"]: ("corporate_number", "agreement_category", "org_id", "fiscal_year", "registration_seq"),
+    HANDOVER_TABLES["H"]: ("corporate_number", "agreement_category", "org_id", "building_id",
+                           "registration_seq", "fiscal_year"),
+}
+ZIP_KEYS = ("org_id", "sales_user_name", "target_year_month", "file_name")
 REPORT_GROUPS = {"full": tuple(range(5, 13)), "zero": tuple(range(13, 21))}
 
 
@@ -249,8 +273,7 @@ def _handover(plan, settings):
         target = plan["rows"][HANDOVER_TABLES["handover"]][0]
         conflict = {**plan["rows"][HANDOVER_TABLES["A"]][0], "org_id": target["handover_to_org_id"]}
         plan["rows"][HANDOVER_TABLES["A"]].append(conflict)
-        keys = ("corporate_number", "agreement_category", "org_id", "building_id", "energy_code",
-                "target_year_month", "registration_seq", "supply_menu", "supplier_reg_no")
+        keys = FALLBACK_KEYS[HANDOVER_TABLES["A"]]
         _recovery_sql(plan, HANDOVER_TABLES["A"], {key: conflict[key] for key in keys})
         _recovery_sql(plan, HANDOVER_TABLES["handover"],
                       {key: target[key] for key in ("corporate_number", "handover_from_org_id", "handover_from_user_id")},
@@ -303,7 +326,7 @@ def _retention(plan, settings):
         plan["rows"][TABLES["zip"]].append(error_row)
         plan["identifiers"].update(error_zip_file_name=error_name, error_zip_file_path=error_path)
         if plan["case"] == 3:
-            keys = ("org_id", "sales_user_name", "target_year_month", "file_name")
+            keys = ZIP_KEYS
             _recovery_sql(plan, TABLES["zip"], {key: error_row[key] for key in keys}, {"file_path": None})
             plan["notes"].append("不正な拡張子のretention_error.txtでZIP削除時にValueErrorを発生させる。実ファイルは作らない。並列処理のため正常ZIPの削除と例外の順序は個別ログを採取し、処理後の残存行と区別する。")
             plan["notes"].append("recovery.sqlで不正行のfile_pathをNULLにして、同じ実行日時で再実行する。パス未設定の行はファイル操作を省略して管理行だけ削除できる。")
@@ -708,23 +731,34 @@ def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
     prepared = []
     for name, table in tables.items():
         defaults = settings.get("seed_defaults", {}).get(name, {})
+        actual = {c.name.lower(): c.name for c in table.c}
+        key_names = tuple(c.name for c in table.primary_key.columns)
+        if name == TABLES["zip"]:
+            # 自動採番のfile_idは投入前には分からない。
+            key_names = ZIP_KEYS
+        elif not key_names:
+            key_names = FALLBACK_KEYS.get(name, ())
+        if not key_names:
+            raise ValueError(f"{name}の主キーを取得できず、代替の識別キーも未定義です")
+        seen = set()
         for values in plan["rows"][name]:
             row = prepare_row(table, {**defaults, **values})
-            keys = list(table.primary_key.columns)
-            # 自動採番のZIP管理IDは組織・担当者・対象月・ファイル名で所有行を限定する。
-            if name == TABLES["zip"]:
-                key_names = ("org_id", "sales_user_name", "target_year_month", "file_name")
-            else:
-                key_names = tuple(c.name for c in keys)
-            actual = {c.name.lower(): c.name for c in table.c}
-            if not key_names or any(actual.get(k.lower()) not in row for k in key_names):
-                raise ValueError(f"{name}の識別キーが投入行にありません")
+            missing = [k for k in key_names if row.get(actual.get(k.lower())) in (None, "")]
+            if missing:
+                raise ValueError(f"{name}の識別キーが投入行にありません（{', '.join(missing)}）")
+            identity = tuple(row[actual[k.lower()]] for k in key_names)
+            if identity in seen:
+                raise ValueError(f"{name}の投入予定行で識別キーが重複しています")
+            seen.add(identity)
             condition = [table.c[actual[k.lower()]] == row[actual[k.lower()]] for k in key_names]
-            old = connection.execute(select(table).where(*condition)).mappings().all()
+            old = connection.execute(select(table).where(*condition).limit(2)).mappings().all()
+            if len(old) > 1:
+                raise ValueError(f"{name}の識別キーが複数行に一致しました。処理を中止します")
             if old and not (reset or cleanup):
                 raise ValueError(f"{name}に既存キーがあります。必要なら--resetを指定してください")
             if any(r[actual["created_by"]] != plan["marker"] for r in old):
                 raise ValueError(f"{name}に準備PG以外のデータがあります。削除を中止します")
+            condition.append(table.c[actual["created_by"]] == plan["marker"])
             prepared.append((table, row, condition))
     if reset or cleanup:
         for table, row, condition in reversed(prepared):
