@@ -1,4 +1,502 @@
-python -m cndx_corp_batch.test.integration.prepare_kt1_3_04 --apply --reset --db-config output/integration_database.json --case 1
-usage: prepare_kt1_3_04.py [-h] [--list] [--case CASE | --group {full,zero}] [--link-only] [--db-config DB_CONFIG] [--batch-date BATCH_DATE] [--output-dir OUTPUT_DIR]
-                           [--apply | --dry-run] [--reset | --cleanup]
-prepare_kt1_3_04.py: error: t_user_power_report_mng_info.file_idが必須です。seed_defaultsに登録値を指定してください
+2026-12-22 12:50:21,634 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs base.py:78 _log_start [START] job=user_power_report_Jobs
+2026-12-22 12:50:21,635 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs user_power_report_Jobs.py:35 execute 担当者別zipファイル作成バッチ実行開始。
+2026-12-22 12:50:21,635 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs get_batch_execution_date_service.py:35 execute バッチ実行年月日取得完了:2026-12-16
+2026-12-22 12:50:21,635 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs get_target_year_month_service.py:46 execute 対象年月取得完了:202610
+2026-12-22 12:50:21,698 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs get_zip_report_users_service.py:32 execute zip化対象取得完了
+2026-12-22 12:50:21,698 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs create_zip_file_service.py:94 create_dict_by_sales_user_name 顧客担当者ごとにdict作成完了
+2026-12-22 12:50:21,698 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs create_zip_file_service.py:49 execute 顧客担当者、IT担当304060ごとに処理開始
+2026-12-22 12:50:21,698 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs create_zip_file_service.py:146 prepare_zip_names IT担当304060: ZIP個数取得完了。非省サポ1個、省サポ1個
+2026-12-22 12:50:21,775 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs create_zip_file_service.py:244 create_zip_files IT担当304060_202610_1.zip を作成完了: /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip
+2026-12-22 12:50:21,844 INFO BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs create_zip_file_service.py:244 create_zip_files IT担当304060_202610_2.zip を作成完了: /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_2.zip
+2026-12-22 12:50:21,851 ERROR BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs create_zip_file_service.py:401 insert_zip_info t_user_power_report_mng_info Insert error:(psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+2026-12-22 12:50:21,851 ERROR BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs create_zip_file_service.py:321 process_zip_file_item commit error:(psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+2026-12-22 12:50:21,851 ERROR BLMMRCRZIPCREATE run:59d3e7ea-e779-407d-b52b-2a8a3f19e0a9 job:user_power_report_Jobs base.py:89 _log_error [ERROR] job=user_power_report_Jobs elapsed=0.22s error=(psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+psycopg2.errors.NotNullViolation: null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 397, in insert_zip_info
+    session.execute(text(sql_query), insert_params)
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2362, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2256, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1418, in execute
+    return meth(
+           ^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 515, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1640, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2355, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.IntegrityError: (psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 304, in process_zip_file_item
+    self.insert_zip_info(
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 402, in insert_zip_info
+    raise DatabaseError(str(e)) from e
+psycopg2.DatabaseError: (psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/jobs/base.py", line 57, in run
+    result = self.execute(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/user_power_report/jobs/user_power_report_Jobs.py", line 56, in execute
+    self.create_zip_file_service.execute(
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 58, in execute
+    self.sync_tbl_and_delete_report(zip_files_info, target_year_month)
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 266, in sync_tbl_and_delete_report
+    self.process_zip_file_item(
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 322, in process_zip_file_item
+    raise DatabaseError(str(e)) from e
+psycopg2.DatabaseError: (psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+--- Logging error ---
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+psycopg2.errors.NotNullViolation: null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 397, in insert_zip_info
+    session.execute(text(sql_query), insert_params)
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2362, in execute
+    return self._execute_internal(
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2256, in _execute_internal
+    result = conn.execute(
+             ^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1418, in execute
+    return meth(
+           ^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 515, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1640, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1846, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1986, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2355, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1967, in _exec_single_context
+    self.dialect.do_execute(
+  File "/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 941, in do_execute
+    cursor.execute(statement, parameters)
+sqlalchemy.exc.IntegrityError: (psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 304, in process_zip_file_item
+    self.insert_zip_info(
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 402, in insert_zip_info
+    raise DatabaseError(str(e)) from e
+psycopg2.DatabaseError: (psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/cndx_corp_batch/entrypoints/user_power_report.py", line 31, in main
+    UserPowerReportJob(context, args.batch_date).run()
+  File "/app/cndx_corp_batch/jobs/base.py", line 57, in run
+    result = self.execute(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/cndx_corp_batch/domains/user_power_report/jobs/user_power_report_Jobs.py", line 56, in execute
+    self.create_zip_file_service.execute(
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 58, in execute
+    self.sync_tbl_and_delete_report(zip_files_info, target_year_month)
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 266, in sync_tbl_and_delete_report
+    self.process_zip_file_item(
+  File "/app/cndx_corp_batch/domains/user_power_report/services/create_zip_file_service.py", line 322, in process_zip_file_item
+    raise DatabaseError(str(e)) from e
+psycopg2.DatabaseError: (psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint
+DETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).
+
+[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (
+file_name,
+file_path,
+file_created_at,
+create_status,
+org_id,
+user_org_name,
+sales_user_name,
+target_year_month,
+syousapo_flg,
+created_by,
+created_at,
+updated_by,
+updated_at
+)
+VALUES (
+%(file_name)s,
+%(file_path)s,
+%(file_created_at)s,
+%(create_status)s,
+%(org_id)s,
+%(user_org_name)s,
+%(sales_user_name)s,
+%(target_year_month)s,
+%(syousapo_flg)s,
+%(created_by)s,
+%(created_at)s,
+%(updated_by)s,
+%(updated_at)s
+);
+]
+[parameters: {'file_name': 'IT担当304060_202610_1.zip', 'file_path': '/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip', 'file_created_at': '2026/12/22 00:00:00', 'create_status': '3', 'org_id': 'TEP', 'user_org_name': '東京電力エナジーパートナー株式会社', 'sales_user_name': 'IT担当304060', 'target_year_month': '202610', 'syousapo_flg': False, 'created_by': 'root', 'created_at': '2026/12/22 12:50:21', 'updated_by': '', 'updated_at': None}]
+(Background on this error at: https://sqlalche.me/e/20/gkpj)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 464, in format
+    return self._format(record)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 460, in _format
+    return self._fmt % values
+           ~~~~~~~~~~^~~~~~~~
+KeyError: 'job_name'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 1160, in emit
+    msg = self.format(record)
+          ^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 999, in format
+    return fmt.format(record)
+           ^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 706, in format
+    s = self.formatMessage(record)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 675, in formatMessage
+    return self._style.format(record)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/logging/__init__.py", line 466, in format
+    raise ValueError('Formatting field not found in record: %s' % e)
+ValueError: Formatting field not found in record: 'job_name'
+Call stack:
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/app/cndx_corp_batch/entrypoints/user_power_report.py", line 39, in <module>
+    sys.exit(main())
+  File "/app/cndx_corp_batch/entrypoints/user_power_report.py", line 34, in main
+    context.logger.exception(f"担当者別zip化バッチに失敗しました。{e}")
+Message: '担当者別zip化バッチに失敗しました。(psycopg2.errors.NotNullViolation) null value in column "file_id" of relation "t_user_power_report_mng_info" violates not-null constraint\nDETAIL:  Failing row contains (null, IT担当304060_202610_1.zip, /bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_re..., 2026-12-22 00:00:00, 3, TEP, 東京電力エナジーパートナー株式会社, IT担当304060, 202610, f, root, 2026-12-22 12:50:21, , null).\n\n[SQL: INSERT INTO db_corp.t_user_power_report_mng_info (\nfile_name,\nfile_path,\nfile_created_at,\ncreate_status,\norg_id,\nuser_org_name,\nsales_user_name,\ntarget_year_month,\nsyousapo_flg,\ncreated_by,\ncreated_at,\nupdated_by,\nupdated_at\n)\nVALUES (\n%(file_name)s,\n%(file_path)s,\n%(file_created_at)s,\n%(create_status)s,\n%(org_id)s,\n%(user_org_name)s,\n%(sales_user_name)s,\n%(target_year_month)s,\n%(syousapo_flg)s,\n%(created_by)s,\n%(created_at)s,\n%(updated_by)s,\n%(updated_at)s\n);\n]\n[parameters: {\'file_name\': \'IT担当304060_202610_1.zip\', \'file_path\': \'/bd-fs-mnt/TenantShare/corp/electricity_vis_middle/user_power_report/IT担当304060_202610_1.zip\', \'file_created_at\': \'2026/12/22 00:00:00\', \'create_status\': \'3\', \'org_id\': \'TEP\', \'user_org_name\': \'東京電力エナジーパートナー株式会社\', \'sales_user_name\': \'IT担当304060\', \'target_year_month\': \'202610\', \'syousapo_flg\': False, \'created_by\': \'root\', \'created_at\': \'2026/12/22 12:50:21\', \'updated_by\': \'\', \'updated_at\': None}]\n(Background on this error at: https://sqlalche.me/e/20/gkpj)'
+Arguments: ()
