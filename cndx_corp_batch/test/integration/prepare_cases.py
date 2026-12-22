@@ -339,7 +339,8 @@ def _retention(plan, settings):
 
 
 def _link(plan, settings, *, batch_only=False):
-    number = plan["case"]
+    # KT1-4-01の番号をKT1-4-02の画面操作パターンとして扱わない。
+    number = None if batch_only else plan["case"]
     serial = plan["start_id"]
     point = _point(plan, 0)
     target = plan["target_month"]
@@ -448,12 +449,20 @@ def _parallel(plan, settings, *, link_only=False):
         _link(plan, settings, batch_only=True)
         point = plan["identifiers"]["supply_point_number"]
         _prepare_import_noop(plan, settings)
-        # 取込完了管理を置いてもBへ流れないよう、対象月の管理行を先に置く。
+        # A後半の地点はB/Cに流さない。
         _report_row(plan, point, 0, status="4", zip_flg=True)
+        if plan["case"] == 5:
+            # B専用地点は紐付け済み。B完了後もzip_flgは維持され、Cの起動順に依存しない。
+            report_point = _reports(plan, settings, count=1, group=1)[0]
+            plan["rows"][TABLES["import"]][-1]["linked_date"] = _audit(plan)["created_at"]
+            _report_row(plan, report_point, 0, status="2", zip_flg=True)
+            plan["identifiers"].update(link_point=point, report_point=report_point)
+            plan["notes"].append("Bは別の紐付け済み地点の状態2を処理し、状態3・PDF1件を確認する。両地点ともZIP化済み扱いのためCは対象0件。")
+        else:
+            plan["notes"].append("B/Cは対象0件。紐付け地点のレポート管理を状態4・ZIP化済み扱いにして除外する。")
         plan["commands"].extend(_command(name, plan) for name in ("generate_all_power_report", "user_power_report"))
         plan["notes"].append("electricvis_middle_data_cronjob.yamlの起動順で、A前半は起動して空振りし、A後半だけが紐付け処理を行う。API通信・画面操作は不要。")
         plan["notes"].append("取込完了・未紐付けの1地点と対象月の日別EP30分値を準備する。連携後は生データが日数分登録され、linked_dateが設定される。")
-        plan["notes"].append("B/Cはケース1どおり空振り。対象地点のレポート管理を状態4・ZIP化済扱いにして、実行順序に依存せず除外する。他ケースの対象行は別途除外する。")
         plan["notes"].append("元仕様のA前半によるARVE・契約電力・EP30分値の取込更新は未検証となる。前半の空振りと後半の紐付け、B/Cの空振りを確認する。")
         return
     number = plan["case"]
@@ -499,8 +508,8 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     if str(case) not in {str(row["number"]) for row in catalog[suite]["cases"]}:
         raise ValueError(f"{suite}のケース番号が不正です: {case}")
     number = int(case)
-    if link_only and (suite != "KT1-4-01" or number != 1):
-        raise ValueError("--link-onlyはKT1-4-01のケース1専用です")
+    if link_only and (suite != "KT1-4-01" or number not in (1, 5)):
+        raise ValueError("--link-onlyはKT1-4-01のケース1・5専用です")
     boundary_day = {5: 15, 6: 16}.get(number) if suite == "KT1-3-06" else None
     default_day = 10 if suite in ("KT1-3-03", "KT1-3-04") and number == 1 else 16
     batch_at = batch_at or datetime(2026, 12, boundary_day or default_day, 2)
@@ -535,7 +544,7 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
         },
     }
     if link_only:
-        # 通常ケース1との識別キー・所有者・計画出力の衝突を避ける。
+        # 通常モードとの識別キー・所有者・計画出力の衝突を避ける。
         plan.update(execution_mode="link_only", marker=marker + "_link_only", start_id=start_id + 20,
                     file_root=str((Path(output_dir) / f"{suite}_{number}_link_only" / "files").resolve()))
     plan["environment"]["REPORT_OUTPUT_DIR"] = str(Path(plan["file_root"]).parent / "generated_reports")
@@ -698,8 +707,9 @@ def evidence_sql(plan):
             corp = plan["identifiers"]["corporate_number"]
             snapshot(TABLES["building"], "corporate_number", [corp])
             snapshot(TABLES["linked"], "corp_number", [corp])
-        else:
-            sales = [row["cmn_user_performanceaccountabilityrep__c"] for row in customers]
+        if TABLES["building"] not in rows or plan["suite"] == "KT1-4-01":
+            sales = [row["cmn_user_performanceaccountabilityrep__c"] for row in customers
+                     if row.get("cmn_user_performanceaccountabilityrep__c")]
             snapshot(TABLES["zip"], "sales_user_name", sales + [f"IT担当{plan['start_id']}"])
     return "\n".join(lines) + "\n"
 
@@ -861,7 +871,7 @@ def main(suite=None, argv=None):
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--case", type=int, help="Excelのケース番号")
     target.add_argument("--group", choices=tuple(REPORT_GROUPS), help="KT1-3-03の共通データ: full=5～12、zero=13～20")
-    parser.add_argument("--link-only", action="store_true", help="KT1-4-01/1：CronJobのA前半を空振り、後半の顧客・30分値連携だけを実処理にする")
+    parser.add_argument("--link-only", action="store_true", help="KT1-4-01/1・5：A前半は空振り、A後半は紐付けを実施。5はBも帳票1件を作成")
     parser.add_argument("--db-config", type=Path)
     parser.add_argument("--batch-date", type=datetime.fromisoformat, help="実行日時。既定2026-12-16T02:00:00、日付範囲外のケース1は12月10日、定期削除ケース5は12月15日")
     parser.add_argument("--output-dir", type=Path, default=Path("output/integration"))
