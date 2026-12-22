@@ -128,9 +128,11 @@ def _delete_old_rows(logger, table: str, column: str, cutoff: str) -> None:
         column: 境界値と比較する列名。
         cutoff: 削除対象を判定する年月または年月日。
     """
+    # ctidはパーティション間で重複するため、格納先のtableoidと組にして照合する。
     query = text(
-        f"DELETE FROM db_corp.{table} WHERE ctid IN ("
-        f"SELECT ctid FROM db_corp.{table} WHERE {column} < :cutoff LIMIT :limit)"
+        f"DELETE FROM db_corp.{table} WHERE {column} < :cutoff "
+        f"AND (tableoid, ctid) IN ("
+        f"SELECT tableoid, ctid FROM db_corp.{table} WHERE {column} < :cutoff LIMIT :limit)"
     )
     total = 0
     while True:
