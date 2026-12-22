@@ -1,4 +1,4 @@
-(.venv) PS C:\STEP4> python -m cndx_corp_batch.test.integration.prepare_kt1_3_04 --apply --reset --db-config output/integration_database.json --case 1
+python -m cndx_corp_batch.test.integration.prepare_kt1_3_04 --apply --reset --db-config output/integration_database.json --case 1
 usage: prepare_kt1_3_04.py [-h] [--list] [--case CASE | --group {full,zero}] [--link-only] [--db-config DB_CONFIG] [--batch-date BATCH_DATE] [--output-dir OUTPUT_DIR]
                            [--apply | --dry-run] [--reset | --cleanup]
-prepare_kt1_3_04.py: error: t_arve_customer_infoの識別キーが投入行にありません
+prepare_kt1_3_04.py: error: t_user_power_report_mng_info.file_idが必須です。seed_defaultsに登録値を指定してください
