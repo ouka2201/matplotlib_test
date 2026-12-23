@@ -42,7 +42,7 @@ export default function IndividualHandover() {
   }, [state]);
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [criteria, setCriteria] = useState<Filters>(emptyFilters);
-  const [refresh, setRefresh] = useState(0);
+  const [autoSelectScheduled, setAutoSelectScheduled] = useState(true);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -63,6 +63,11 @@ export default function IndividualHandover() {
         { Authorization: `Bearer ${session.token}` }, { signal },
       );
       const list = companiesSchema.parse(result).manager_list;
+      if (signal.aborted) return;
+      if (!autoSelectScheduled) {
+        setCompanies(list);
+        return;
+      }
       const scheduledParams = new URLSearchParams({
         handover_to_org_id: handover.handover_to_org_id,
         handover_to_user_id: handover.handover_to_user_id,
@@ -80,13 +85,23 @@ export default function IndividualHandover() {
     } finally {
       if (!signal.aborted) setIsLoading(false);
     }
-  }, [handover, session?.token]);
+  }, [handover, session?.token, autoSelectScheduled]);
 
   useEffect(() => {
     const controller = new AbortController();
     void load(criteria, controller.signal);
     return () => controller.abort();
-  }, [criteria, refresh, load]);
+  }, [criteria, load]);
+
+  const handleReset = () => {
+    setFilters(emptyFilters);
+    setCriteria({ ...emptyFilters });
+    setCompanies([]);
+    setSelected([]);
+    // リセット後は再検索しても引継予定の企業を自動選択しない。
+    setAutoSelectScheduled(false);
+    setError("");
+  };
 
   const allSelected = companies.length > 0 && companies.every((company) => selected.includes(company.corporate_number));
   const toggleAll = () => setSelected((current) => allSelected
@@ -258,9 +273,8 @@ export default function IndividualHandover() {
                   type="button" 
                   variant="third" 
                   className="w-[100px]" 
-                  onClick={() => {
-                    setFilters(emptyFilters); setSelected([]); setCriteria({ ...emptyFilters }); setRefresh((value) => value + 1);
-                  }}>
+                  onClick={handleReset}
+                >
                   リセット
                 </Button>
               </div>

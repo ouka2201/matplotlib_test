@@ -8,6 +8,7 @@ import { SelectField } from "~/components/screen/master/mrcr01/select-field";
 import { Button } from "~/components/ui/button";
 import { Command, CommandList } from "~/components/ui/command";
 import { PageableTable } from "~/components/ui/pageable-table";
+import { toast } from "~/components/ui/use-toast";
 import { Messages } from "~/constants/messages/message";
 import { getData } from "~/lib/fetch";
 import { Option } from "~/types/screen/energy-building/ebmg/ebmgType";
@@ -159,7 +160,7 @@ function App() {
       const m=date.getMonth()+1;
       const yStr=y.toString();
       const mStr=m.toString().padStart(2,"0");
-      pastYearMonth.push({id:`${yStr}${mStr}`, name:`${yStr}/${mStr}`});
+      pastYearMonth.push({id:`${yStr}${mStr}`, name:`${yStr}年${mStr}月`});
 
       date.setMonth(date.getMonth()-1);
     }
@@ -354,8 +355,13 @@ function App() {
           link.click();
           setDialogOpen(true);
             
-        } catch (error){
-            setErrorMessage(`ファイルのダウンロードに失敗しました。お手数ですが、しばらく時間をおいて再度ダウンロードしてください。`);
+        } catch {
+          toast({
+            title: "エラー",
+            description: "ファイルのダウンロードに失敗しました。お手数ですが、しばらく時間をおいて再度ダウンロードしてください。",
+            variant: "destructive",
+            duration: 5000,
+          });
         }
       };
 
@@ -381,7 +387,10 @@ function App() {
             <div className="space-y-4 mb-10">
               <div className="flex flex-wrap gap-x-4 gap-y-4 items-end w-full">
                 {selectFields.map((item) => (
-                  <div key={item.name} className="flex flex-col gap-1 flex-1 min-w-[200px]">
+                  <div
+                    key={item.name}
+                    className={`flex flex-col gap-1 ${item.name === "target_year_month" ? "w-36 flex-none" : "flex-1 min-w-[200px]"}`}
+                  >
                     <SelectField
                       label={item.label}
                       name={item.name}
