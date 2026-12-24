@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from cndx_corp_batch.common.time import get_current_time
+from cndx_corp_batch.common.utils import get_sysuser
 from collections.abc import Mapping
 from datetime import date
 
@@ -38,6 +40,7 @@ class SalesUserHandoverJob(BaseJob):
         super().__init__(context)
         self.batch_date = batch_date or get_current_time().date()
         self.batch_date_text = self.batch_date.strftime("%Y%m%d")
+        self.executed_by = get_sysuser()
         self.select_targets = text(
             load_sql_file("select_sales_user_handover_targets.sql")
         )
@@ -260,7 +263,7 @@ class SalesUserHandoverJob(BaseJob):
             target: 処理対象の引継情報。
 
         Returns:
-            法人番号、引継元・引継先の識別子、実行日を含む辞書。
+            法人番号、引継元・引継先の識別子、実行日、更新者、更新日時を含む辞書。
         """
         return {
             "corporate_number": target["corporate_number"],
@@ -269,4 +272,6 @@ class SalesUserHandoverJob(BaseJob):
             "handover_to_org_id": target["handover_to_org_id"],
             "handover_to_user_id": target["handover_to_user_id"],
             "batch_date": self.batch_date_text,
+            "executed_by": self.executed_by,
+            "current_time": get_current_time(),
         }
