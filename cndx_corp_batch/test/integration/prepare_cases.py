@@ -338,11 +338,9 @@ def _retention(plan, settings):
     plan["notes"].append("切替日と前後の月数設定で補正した実行日時を基準に、保持期間ちょうどの残存行と、期限超過の削除行を用意する。")
 
 
-def _link(plan, settings, *, batch_only=False):
-    # KT1-4-01の番号をKT1-4-02の画面操作パターンとして扱わない。
-    number = None if batch_only else plan["case"]
-    serial = plan["start_id"]
-    point = _point(plan, 0)
+def _add_link_point(plan, settings, index, *, existing):
+    serial = plan["start_id"] + index
+    point = _point(plan, index)
     target = plan["target_month"]
     now = _audit(plan)["created_at"]
     options = LinkOptions(target_month=target, count=1, start_id=serial)
@@ -361,28 +359,69 @@ def _link(plan, settings, *, batch_only=False):
              for row in _daily_rows(point, serial, *options.period(), options, now)]
     for row in daily:
         row.update(_audit(plan))
-    for key, table in (("corporate", "corporate"), ("customer", "customer"), ("management", "import")):
-        plan["rows"][TABLES[table]] = [values[key]]
-    plan["rows"][TABLES["building"]] = [] if number == 3 else [building]
-    plan["rows"][TABLES["daily"]] = daily
+    for key, table in (("corporate", "corporate"), ("customer", "customer"), ("management", "import"),
+                       ("building", "building")):
+        plan["rows"].setdefault(TABLES[table], []).append(values[key])
+    plan["rows"].setdefault(TABLES["daily"], []).extend(daily)
     _add(plan, TABLES["details"], corporate_number=corporate,
          agreement_category=building["agreement_category"], org_id=org, delete_flg=False)
     if settings.get("user_id"):
         _add(plan, TABLES["staff"], corporate_number=corporate,
              agreement_category=building["agreement_category"], org_id=org,
              user_id=settings["user_id"], consent_receipt_date="20260101", delete_flg=False)
-    plan["rows"][TABLES["linked"]] = []
-    if not batch_only and number in (1, 2, 6, 9):
+    plan["rows"].setdefault(TABLES["linked"], [])
+    if existing:
         upper = {key: {k.upper(): v for k, v in row.items()} for key, row in values.items()}
         for day in daily:
             row = {k.lower(): v for k, v in _existing_linked(upper, {k.upper(): v for k, v in day.items()}).items()}
             row.update(_audit(plan), delete_flg=False, arve_corp_name="上書き前ARVE名義",
                        arve_office_code="999", arve_customer_number="9999999999999")
             plan["rows"][TABLES["linked"]].append(row)
-    plan["identifiers"].update(corporate_number=corporate, supply_point_number=point,
-                               building_id=building["building_id"], ep_customer_number=building["ep_customer_number"])
+    return values, daily
+
+
+def _link_batch(plan, settings):
+    number = plan["case"]
+    first, daily = _add_link_point(plan, settings, 0, existing=number == 1)
+    plan["commands"].append(_command("link_customer_30min", plan))
+    plan["notes"].append("A後半の紐付けバッチのみ起動する。前半の外部取込は実行しない。起動前にevidence.sqlで全体の対象地点と対象年月を確認する。")
+    if number == 1:
+        first["management"]["linked_date"] = _audit(plan)["created_at"]
+        plan["identifiers"]["linked_point"] = _point(plan, 0)
+        plan["notes"].append("紐付け済みの比較用1地点を置く。対象0件で管理行・生データが変わらないことを確認する。")
+        return
+
+    second, _ = _add_link_point(plan, settings, 1, existing=True)
+    plan["identifiers"].update(insert_point=_point(plan, 0), update_point=_point(plan, 1))
+    plan["notes"].append("新規・上書き各1地点。正常時は管理2件の紐付け日時と生データのEP事業所コード3桁＋番号13桁、更新者（実行ユーザー）を確認する。")
     if number == 3:
-        plan["manual_actions"].append("画面から、計画JSONのbuilding_id・ep_customer_number・supply_point_numberで拠点を新規登録してから連携バッチを実行する。")
+        row = daily[0]
+        slot = SLOTS[6]
+        keys = {key: row[key] for key in ("t01_kyo_ctn_tok_no", "t01_get_ymd")}
+        _recovery_sql(plan, TABLES["daily"], {**keys, slot: "AB"}, {slot: row[slot]})
+        row[slot] = "AB"
+        plan["identifiers"].update(error_date=row["t01_get_ymd"], error_column=slot)
+        plan["notes"].append("先頭地点の月初日第7枠だけAB。2地点を同じ処理単位で取得し、生データのロールバックと管理2件のエラーを確認する。EPの前後比較後、recovery.sqlで1枠だけ戻して同じコマンドを再実行する。")
+    elif number == 4:
+        for values in (first, second):
+            values["management"]["linked_error_message"] = 'invalid input syntax for type numeric: "AB"'
+        plan["notes"].append("再実行後は両地点の紐付けエラーが空欄、紐付け日時が設定済みになることを確認する。")
+
+
+def _link(plan, settings, *, batch_only=False):
+    number = None if batch_only else plan["case"]
+    values, daily = _add_link_point(plan, settings, 0, existing=number in (1, 2, 6, 9))
+    serial = plan["start_id"]
+    building = values["building"]
+    corporate = building["corporate_number"]
+    point = building["supply_point_number"]
+    now = _audit(plan)["created_at"]
+    plan["identifiers"].update(corporate_number=corporate, supply_point_number=point,
+                               building_id=building["building_id"], ep_office_code=building["ep_office_code"],
+                               ep_customer_number=building["ep_customer_number"])
+    if number == 3:
+        plan["rows"][TABLES["building"]] = []
+        plan["manual_actions"].append("画面から、計画JSONのbuilding_id・ep_office_code・ep_customer_number・supply_point_numberで拠点を新規登録してから連携バッチを実行する。")
     if number in (4, 5, 9):
         if number == 9:
             plan["manual_actions"].append("連携直後とCSV登録後で、対象日、同じ拠点の別日、別拠点の同日を比較する。")
@@ -511,7 +550,7 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     if link_only and (suite != "KT1-4-01" or number not in (1, 5)):
         raise ValueError("--link-onlyはKT1-4-01のケース1・5専用です")
     boundary_day = {5: 15, 6: 16}.get(number) if suite == "KT1-3-06" else None
-    default_day = 10 if suite in ("KT1-3-03", "KT1-3-04") and number == 1 else 16
+    default_day = 10 if suite in ("KT1-3-02", "KT1-3-03", "KT1-3-04") and number == 1 else 16
     batch_at = batch_at or datetime(2026, 12, boundary_day or default_day, 2)
     if not isinstance(batch_at, datetime) or batch_at.tzinfo is not None:
         raise ValueError("batch-dateはタイムゾーンなしの日時を指定してください")
@@ -550,7 +589,9 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
     plan["environment"]["REPORT_OUTPUT_DIR"] = str(Path(plan["file_root"]).parent / "generated_reports")
     plan["environment"]["USER_POWER_REPORT_FILE_PATH"] = str(Path(plan["file_root"]).parent / "generated_zips")
     plan["notes"].append("バッチ側のDB接続設定は準備PGとは別。commandsは参考であり自動実行しない。environmentの対象年月設定もバッチ側へ合わせる。")
-    if suite == "KT1-3-03":
+    if suite == "KT1-3-02":
+        _link_batch(plan, settings)
+    elif suite == "KT1-3-03":
         mode = "full" if number in REPORT_GROUPS["full"] else "empty" if number in REPORT_GROUPS["zero"] else "standard"
         points = _reports(plan, settings, mode=mode, count=3 if mode == "empty" else 2)
         if number == 21:
@@ -636,7 +677,7 @@ def build_plan(suite, case, *, batch_at=None, settings=None, output_dir=Path("ou
         plan["manual_actions"].append("先にZIP作成バッチを実行し、その生成結果を画面で検索・ダウンロードする。ログインは既存のEP管理者（ケース7）またはREP管理者（ケース8）を使う。")
         plan["manual_actions"].append("ケース7はEP画面で5社を順に選択し、各社のZIP2件を検索・ダウンロードする。ケース8は各社のREP管理者でログインし、自社のZIP2件だけが表示され、ダウンロードできることを確認する。")
         plan["notes"].append("REPITM・REPKAY・REPPER・REPSEK・REPVEDの5社（REPITM/REPSEKは設定で変更可）に加入・未加入PDFを各1件、計10件置く。ZIP作成後は各社2件、計10件。組織検索で他組織のZIPが混入しないことも確認する。受領マスタにはREPKEYではなくREPKAYが登録されている。プルダウンは実環境で確認する。")
-    if suite in ("KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 4:
+    if suite in ("KT1-3-02", "KT1-3-03", "KT1-3-04", "KT1-3-05", "KT1-3-06") and number == 4:
         plan["notes"].append("ケース4は再実行開始時の状態を準備する。ケース3からの実際の失敗履歴も確認する場合は、ケース3を実行後にrecovery.sqlで原因だけを取り除き、reset・再投入をせず同じケース3のバッチを再実行する。")
     return plan
 
@@ -660,12 +701,22 @@ def evidence_sql(plan):
         lines.append(f"-- {name}")
         emit(statement)
 
+    def source(kind, *keys):
+        return sql_table(TABLES[kind], *(column(key) for key in keys), schema=plan["schema"])
+
+    month = plan["target_month"].replace("-", "")
+    if plan["suite"] == "KT1-3-02":
+        # 連携バッチはケース外の未紐付け地点も処理する。
+        m = source("import", "supply_point_number", "target_year_month", "create_status", "linked_date")
+        b = source("building", "supply_point_number", "delete_flg")
+        point = m.c.supply_point_number
+        active = select(b.c.supply_point_number).where(
+            b.c.supply_point_number == point, b.c.delete_flg.is_(False)).exists()
+        emit(select(m.c.target_year_month, point).where(
+            m.c.target_year_month == month, m.c.create_status == "3", m.c.linked_date.is_(None),
+            point > "", active).order_by(point))
     if plan["suite"] == "KT1-3-03":
         # 地点で絞ると他ケースの処理対象を見落とす。登録と再処理を別々に数える。
-        month = plan["target_month"].replace("-", "")
-        def source(kind, *keys):
-            return sql_table(TABLES[kind], *(column(key) for key in keys), schema=plan["schema"])
-
         customer = source("customer", "cmn_supplypointspecificnum__c")
         keys = ("supply_point_number", "target_year_month", "create_status")
         imported, report = source("import", *keys), source("report", *keys)
@@ -704,9 +755,10 @@ def evidence_sql(plan):
                           ("report", "supply_point_number")):
             snapshot(TABLES[kind], key, points)
         if TABLES["building"] in rows:
-            corp = plan["identifiers"]["corporate_number"]
-            snapshot(TABLES["building"], "corporate_number", [corp])
-            snapshot(TABLES["linked"], "corp_number", [corp])
+            corps = [r["corporate_number"] for r in rows[TABLES["corporate"]]]
+            snapshot(TABLES["corporate"], "corporate_number", corps)
+            snapshot(TABLES["building"], "corporate_number", corps)
+            snapshot(TABLES["linked"], "corp_number", corps)
         if TABLES["building"] not in rows or plan["suite"] == "KT1-4-01":
             sales = [row["cmn_user_performanceaccountabilityrep__c"] for row in customers
                      if row.get("cmn_user_performanceaccountabilityrep__c")]
