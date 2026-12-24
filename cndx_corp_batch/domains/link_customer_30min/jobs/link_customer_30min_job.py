@@ -1,7 +1,10 @@
 import getpass
+from collections.abc import Iterator
 from datetime import date
 
 from sqlalchemy import bindparam, text
+from sqlalchemy.exc import DataError, IntegrityError
+from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import TextClause
 
 from cndx_corp_batch.common.context import BatchContext
@@ -42,7 +45,7 @@ class LinkCustomer30MinJob(BaseJob):
         self.select_targets = text(load_sql_file("select_customer_30min_targets.sql"))
         self.upsert_data = self._point_query("upsert_customer_30min.sql")
         self.update_linked = self._point_query("update_customer_30min_linked.sql")
-        self.update_error = self._point_query("update_customer_30min_error.sql")
+        self.update_error = text(load_sql_file("update_customer_30min_error.sql"))
 
     @staticmethod
     def _point_query(filename: str) -> TextClause:
@@ -70,12 +73,7 @@ class LinkCustomer30MinJob(BaseJob):
                         supply_points=points,
                         current_time=get_current_time().replace(tzinfo=None),
                     )
-                    linked = set(session.execute(self.upsert_data, params).scalars())
-                    if linked:
-                        session.execute(
-                            self.update_linked,
-                            {**params, "supply_points": sorted(linked)},
-                        )
+                    linked = self._link_points(session, params)
                 linked_count += len(linked)
                 # 結合先が不足する行は未紐付けのまま残し、同一実行内での再取得を避ける。
                 last_point = points[-1]
@@ -96,12 +94,12 @@ class LinkCustomer30MinJob(BaseJob):
                         len(points) - len(linked),
                     )
             except Exception as exc:
-                if points:
-                    self._record_error(points, exc)
+                if points and isinstance(exc, (DataError, IntegrityError)):
+                    self._record_errors(params, exc)
                 self.logger.exception(
-                    "30分値データ連携で例外が発生しました。対象年月=%s 供給地点=%s",
+                    "30分値データ連携で例外が発生しました。対象年月=%s 取得件数=%s",
                     self.params["target_year_month"],
-                    ",".join(points),
+                    len(points),
                 )
                 # 例外発生時は後続処理を行わず終了する。
                 raise
@@ -112,23 +110,51 @@ class LinkCustomer30MinJob(BaseJob):
         )
         return linked_count
 
-    def _record_error(self, points: list[str], error: Exception) -> None:
-        # 更新仕様No.6：登録処理をロールバックした後、エラー情報を登録する。
+    def _link_points(self, session: Session, params: dict) -> set[str]:
+        linked = set(session.execute(self.upsert_data, params).scalars())
+        if linked:
+            session.execute(self.update_linked, {**params, "supply_points": sorted(linked)})
+        return linked
+
+    def _failed_points(
+        self, session: Session, params: dict, error: DataError | IntegrityError
+    ) -> Iterator[tuple[str, str]]:
+        points = params["supply_points"]
+        if len(points) == 1:
+            yield points[0], str(error.orig)[:100]
+            return
+
+        # 失敗した範囲だけ二分し、正常な範囲の試行も必ず取り消す。
+        mid = len(points) // 2
+        for group in (points[:mid], points[mid:]):
+            subset = {**params, "supply_points": group}
+            try:
+                with session.begin_nested() as probe:
+                    self._link_points(session, subset)
+                    probe.rollback()
+            except (DataError, IntegrityError) as exc:
+                yield from self._failed_points(session, subset, exc)
+
+    def _record_errors(self, params: dict, error: DataError | IntegrityError) -> None:
+        # 更新仕様No.6：単独で失敗した地点のみ別トランザクションで記録する。
         try:
             with get_session() as session:
+                failures = list(self._failed_points(session, params, error))
+                if not failures:
+                    self.logger.warning("地点単独でエラーが再現しないため、取込管理を更新しません。")
+                    return
+                self.logger.info("紐付けエラー対象地点=%s", ",".join(p for p, _ in failures))
+                now = get_current_time().replace(tzinfo=None)
                 session.execute(
                     self.update_error,
-                    {
-                        **self.params,
-                        "supply_points": points,
-                        "error_message": str(error)[:100],
-                        "current_time": get_current_time().replace(tzinfo=None),
-                    },
+                    [
+                        {**self.params, "supply_point": point, "error_message": message, "current_time": now}
+                        for point, message in failures
+                    ],
                 )
         except Exception:
             self.logger.exception(
                 "30分値取込管理への紐付けエラーの記録に失敗しました。"
-                "対象年月=%s 供給地点=%s",
+                "対象年月=%s",
                 self.params["target_year_month"],
-                ",".join(points),
             )

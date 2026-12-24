@@ -391,7 +391,7 @@ def _link_batch(plan, settings):
         plan["notes"].append("紐付け済みの比較用1地点を置く。対象0件で管理行・生データが変わらないことを確認する。")
         return
 
-    second, _ = _add_link_point(plan, settings, 1, existing=True)
+    _add_link_point(plan, settings, 1, existing=True)
     plan["identifiers"].update(insert_point=_point(plan, 0), update_point=_point(plan, 1))
     plan["notes"].append("新規・上書き各1地点。正常時は管理2件の紐付け日時と生データのEP事業所コード3桁＋番号13桁、更新者（実行ユーザー）を確認する。")
     if number == 3:
@@ -401,10 +401,9 @@ def _link_batch(plan, settings):
         _recovery_sql(plan, TABLES["daily"], {**keys, slot: "AB"}, {slot: row[slot]})
         row[slot] = "AB"
         plan["identifiers"].update(error_date=row["t01_get_ymd"], error_column=slot)
-        plan["notes"].append("先頭地点の月初日第7枠だけAB。2地点を同じ処理単位で取得し、生データのロールバックと管理2件のエラーを確認する。EPの前後比較後、recovery.sqlで1枠だけ戻して同じコマンドを再実行する。")
+        plan["notes"].append("先頭地点の月初日第7枠だけAB。生データは2地点ともロールバックし、取込管理のエラー・更新者・更新日時は先頭地点のみ更新する。EPの前後比較後、recovery.sqlで1枠だけ戻して同じコマンドを再実行する。")
     elif number == 4:
-        for values in (first, second):
-            values["management"]["linked_error_message"] = 'invalid input syntax for type numeric: "AB"'
+        first["management"]["linked_error_message"] = 'invalid input syntax for type numeric: "AB"'
         plan["notes"].append("再実行後は両地点の紐付けエラーが空欄、紐付け日時が設定済みになることを確認する。")
 
 
