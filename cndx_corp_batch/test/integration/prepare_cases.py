@@ -817,7 +817,9 @@ def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
             raise ValueError("ケース3のエラー再現にはt_power_report_mng_info.company_idがVARCHAR(14)である必要があります")
     tables = {name: Table(name, metadata, schema=settings.get("schema", "db_corp"),
                           autoload_with=connection) for name, rows in plan["rows"].items() if rows}
+    handovers = {r["corporate_number"]: r for r in plan["rows"].get(HANDOVER_TABLES["handover"], [])}
     prepared = []
+    deletions = []
     for name, table in tables.items():
         defaults = settings.get("seed_defaults", {}).get(name, {})
         actual = {c.name.lower(): c.name for c in table.c}
@@ -841,21 +843,34 @@ def apply_plan(connection, plan, settings, *, reset=False, cleanup=False):
             if identity in seen:
                 raise ValueError(f"{name}の投入予定行で識別キーが重複しています")
             seen.add(identity)
-            condition = [table.c[actual[k.lower()]] == row[actual[k.lower()]] for k in key_names]
-            old = connection.execute(select(table).where(*condition).limit(2)).mappings().all()
-            if len(old) > 1:
-                raise ValueError(f"{name}の識別キーが複数行に一致しました。処理を中止します")
-            if old and not (reset or cleanup):
-                raise ValueError(f"{name}に既存キーがあります。必要なら--resetを指定してください")
-            if any(r[actual["created_by"]] != plan["marker"] for r in old):
-                raise ValueError(f"{name}に準備PG以外のデータがあります。削除を中止します")
-            condition.append(table.c[actual["created_by"]] == plan["marker"])
-            prepared.append((table, row, condition))
+            prepared.append((table, row))
+            key = dict(zip((k.lower() for k in key_names), identity))
+            keys = [key]
+            # 引継ぎ後は集計等の組織IDと担当者のユーザーIDが主キー内で変わる。
+            target = handovers.get(key.get("corporate_number"))
+            if target and name != HANDOVER_TABLES["F"] and key.get("org_id") == target["handover_from_org_id"]:
+                moved = {**key, "org_id": target["handover_to_org_id"]}
+                if name == HANDOVER_TABLES["staff"]:
+                    moved["user_id"] = target["handover_to_user_id"]
+                if moved != key:
+                    keys.append(moved)
+            for candidate in keys:
+                condition = [table.c[actual[k]] == v for k, v in candidate.items()]
+                owner = table.c[actual["created_by"]]
+                old = connection.execute(select(owner).where(*condition).limit(2)).scalars().all()
+                if len(old) > 1:
+                    raise ValueError(f"{name}の識別キーが複数行に一致しました。処理を中止します")
+                if old and not (reset or cleanup):
+                    raise ValueError(f"{name}に既存キーがあります。必要なら--resetを指定してください")
+                if old and old[0] != plan["marker"]:
+                    raise ValueError(f"{name}に準備PG以外のデータがあります。削除を中止します")
+                if old:
+                    deletions.append(table.delete().where(*condition, owner == plan["marker"]))
     if reset or cleanup:
-        for table, row, condition in reversed(prepared):
-            connection.execute(table.delete().where(*condition))
+        for statement in reversed(deletions):
+            connection.execute(statement)
     if not cleanup:
-        for table, row, condition in prepared:
+        for table, row in prepared:
             if table.name == TABLES["zip"]:
                 file_id = next(c for c in table.c if c.name.lower() == "file_id")
                 if file_id.name in row and connection.scalar(
