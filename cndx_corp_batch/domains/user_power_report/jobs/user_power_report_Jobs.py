@@ -57,6 +57,8 @@ class UserPowerReportJob(BaseJob):
                 zip_users_list,
                 target_year_month,
                 self.context.config.user_power_report_file_path,
+                self.context.config.zip_password,
+                self.context.config.max_files_per_call,
             )
         else:
             self.logger.info("ZIP化対象なし。")
